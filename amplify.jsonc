@@ -4,14 +4,17 @@
     "production": {},
     "preview": {}
   },
+  // Static SPA (dist) plus the API server (dist-server) through the Node.js adapter:
+  // requests under /api go to the server, everything else is served from dist.
+  // The adapter runs `npm run build` first, which builds both.
   "deploy": {
     "install": "npm ci",
-    "build": "npm run build",
-    "output_directory": "dist"
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint dist-server/index.js --route /api --static-dir dist",
+    "output_directory": ".amplify"
   },
   "backend": {
     "auth": {
-      "appName": "handoverproof",
+      "appName": "ClearDeposit",
       "emailAndPassword": { "enabled": true, "minPasswordLength": 10 }
     }
   }

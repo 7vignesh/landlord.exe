@@ -24,7 +24,7 @@ export function SiteHeader({ className }: { className?: string }) {
               <Link to="/properties" aria-label="My Properties" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                 <Building2 aria-hidden /> <span className="hidden sm:inline">My Properties</span>
               </Link>
-              <Button type="button" variant="outline" size="sm" onClick={() => void auth.signOut()}>
+              <Button type="button" variant="outline" size="sm" aria-label="Sign out" onClick={() => void auth.signOut()}>
                 <LogOut aria-hidden /> <span className="hidden sm:inline">Sign out</span>
               </Button>
             </>

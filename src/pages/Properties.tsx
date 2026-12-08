@@ -39,7 +39,7 @@ export default function Properties() {
   }, [auth.status])
 
   if (auth.status === 'loading') return <Shell><p className="flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Checking sign-in…</p></Shell>
-  if (auth.status !== 'signed_in') return <Navigate to="/signin?next=/properties" replace />
+  if (auth.status !== 'signed_in') return <Navigate to={`/signin?next=${encodeURIComponent('/properties')}`} replace />
 
   return (
     <Shell>

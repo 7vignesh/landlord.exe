@@ -46,3 +46,9 @@ desktop.ini
 
 # Browser smoke-test output
 .smoke/
+
+# Server build output and Playwright artifacts
+dist-server/
+test-results/
+playwright-report/
+tests/e2e/.auth/

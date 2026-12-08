@@ -22,6 +22,8 @@ const executablePath = candidates.find((p) => existsSync(p))
 if (!executablePath) throw new Error('No Edge or Chrome found')
 
 const problems = []
+// The one 404 a smoke run triggers on purpose: an invalid landlord share token.
+const EXPECTED_404 = /\/api\/share\/some-real-looking-token$/
 const log = (msg) => console.log(msg)
 const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
 
@@ -35,6 +37,8 @@ async function run(name, viewport, steps, options = {}) {
       const text = m.text()
       // The camera is not available headlessly; that is handled in the UI.
       if (/getUserMedia|NotAllowedError|NotFoundError/.test(text)) return
+      // The invalid-share-link check expects the server's 404.
+      if (/status of 404/.test(text) && EXPECTED_404.test(m.location()?.url ?? '')) return
       problems.push(`[${name}] console.${m.type()}: ${text}`)
     }
   })
@@ -44,7 +48,7 @@ async function run(name, viewport, steps, options = {}) {
     if (r.url().startsWith(base) && r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`[${name}] request failed: ${r.url()} ${r.failure()?.errorText}`)
   })
   page.on('response', (r) => {
-    if (r.url().startsWith(base) && r.status() >= 400 && !r.url().includes('/api/tsa')) problems.push(`[${name}] HTTP ${r.status()}: ${r.url()}`)
+    if (r.url().startsWith(base) && r.status() >= 400 && !EXPECTED_404.test(r.url())) problems.push(`[${name}] HTTP ${r.status()}: ${r.url()}`)
   })
   try {
     await steps(page, async (label) => {
@@ -212,7 +216,7 @@ await run('public-routes', { width: 390, height: 844 }, async (page, shot) => {
   await page.goto(`${base}/property/not-a-real-id/baseline`)
   await page.waitForURL(/\/signin/)
   await page.goto(`${base}/share/some-real-looking-token`)
-  await page.getByText('cannot be opened in the local build').waitFor()
+  await page.getByTestId('share-error').waitFor()
   await page.goto(`${base}/nope`)
   await page.getByRole('heading', { name: 'Page not found' }).waitFor()
 })

@@ -13,7 +13,7 @@ const NONCE = Uint8Array.of(9, 8, 7, 6, 5, 4, 3, 2)
 const goodTsa: typeof fetch = async (_u, init) => {
   const body = init?.body as Uint8Array
   const hashHex = Array.from(body.slice(24, 56), (b) => b.toString(16).padStart(2, '0')).join('')
-  return new Response(fakeTimeStampResponse({ hash: hashHex, nonce: body.slice(body.length - 11, body.length - 3) }) as BodyInit)
+  return new Response(fakeTimeStampResponse({ hash: hashHex, nonce: body.slice(body.length - 11, body.length - 3) }) as BodyInit, { headers: { 'x-tsa-name': 'DigiCert', 'x-tsa-url': 'http://timestamp.digicert.com' } })
 }
 const down: typeof fetch = async () => {
   throw new Error('Failed to fetch')

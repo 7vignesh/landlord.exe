@@ -15,7 +15,7 @@ const goodTsa: typeof fetch = async (_url, init) => {
   const body = init?.body as Uint8Array
   const hashHex = Array.from(body.slice(24, 56), (b) => b.toString(16).padStart(2, '0')).join('')
   const resp = fakeTimeStampResponse({ hash: hashHex, nonce: body.slice(body.length - 3 - 8, body.length - 3) })
-  return new Response(resp as BodyInit, { status: 200 })
+  return new Response(resp as BodyInit, { status: 200, headers: { 'x-tsa-name': 'DigiCert', 'x-tsa-url': 'http://timestamp.digicert.com' } })
 }
 
 describe('requestTimestamp', () => {
@@ -30,18 +30,25 @@ describe('requestTimestamp', () => {
     }
   })
 
-  it('tries the next authority when the first fails', async () => {
-    let calls = 0
-    const flaky: typeof fetch = async (url, init) => {
-      calls++
-      if (String(url).includes('digicert')) return new Response('nope', { status: 502 })
+  it('posts the DER request to the server relay, not to an authority directly', async () => {
+    const seen: string[] = []
+    const spy: typeof fetch = async (url, init) => {
+      seen.push(String(url))
+      expect(new Headers(init?.headers).get('content-type')).toBe('application/timestamp-query')
       return goodTsa(url, init)
     }
-    const result = await requestTimestamp(ABC, { fetchFn: flaky, nonce: NONCE })
-    expect(calls).toBe(2)
-    expect(result.ok && result.receipt.tsaName).toBe('Sectigo')
+    const result = await requestTimestamp(ABC, { fetchFn: spy, nonce: NONCE })
+    expect(seen).toEqual(['/api/timestamp'])
+    expect(result.ok).toBe(true)
   })
 
+  it('reports the relay error message when no authority answered', async () => {
+    const relayDown: typeof fetch = async () =>
+      new Response(JSON.stringify({ error: { message: 'No time authority answered (DigiCert: HTTP 502; Sectigo: timeout).' } }), { status: 502, headers: { 'content-type': 'application/json' } })
+    const result = await requestTimestamp(ABC, { fetchFn: relayDown, nonce: NONCE })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors[0]).toContain('DigiCert: HTTP 502')
+  })
   it('rejects a token that covers a different hash', async () => {
     const wrong: typeof fetch = async () => new Response(fakeTimeStampResponse({ hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', nonce: NONCE }) as BodyInit)
     const result = await requestTimestamp(ABC, { fetchFn: wrong, nonce: NONCE })
@@ -55,7 +62,7 @@ describe('requestTimestamp', () => {
     }
     const result = await requestTimestamp(ABC, { fetchFn: down })
     expect(result).toMatchObject({ ok: false })
-    if (!result.ok) expect(result.errors).toHaveLength(2)
+    if (!result.ok) expect(result.errors).toEqual(['Failed to fetch'])
   })
 })
 

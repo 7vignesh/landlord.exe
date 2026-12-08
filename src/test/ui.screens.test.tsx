@@ -22,7 +22,8 @@ describe('landing page (no login wall)', () => {
     expect(banner.textContent).toContain('signed')
     expect(banner.textContent).toContain('expire in minutes')
     expect(banner.textContent).toContain('purge')
-    expect(screen.getByTestId('storage-note').textContent).toContain('S3 storage is not connected in this build')
+    expect(screen.getByTestId('storage-note').textContent).toContain('S3 with SSE-S3 encryption and 5-minute signed URLs')
+    expect(screen.getByTestId('storage-note').textContent).toContain('IndexedDB')
   })
 
   it('keeps Tier 1 and Tier 2 wording visibly different', () => {
@@ -178,7 +179,7 @@ describe('shared landlord view', () => {
     expect(screen.getByText(/Read-only/)).toBeTruthy()
     cleanup()
     renderApp('/share/unknown-token')
-    expect(await screen.findByText(/cannot be opened in the local build/)).toBeTruthy()
+    expect(await screen.findByText('This link cannot be opened')).toBeTruthy()
   })
 })
 

@@ -1,0 +1,29 @@
+# Local S3-compatible evidence storage (MinIO) for development and E2E tests only.
+# In the cloud the same server code talks to a real S3 bucket attached with the Amplify `s3` integration.
+# Credentials and the SSE-S3 key come from .secrets/minio.env, created by `npm run storage:up`.
+name: cleardeposit-storage
+
+services:
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    entrypoint: ["minio"]
+    command: ["server", "/data", "--console-address", ":9001"]
+    user: "0:0"
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?run npm run storage:up}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?run npm run storage:up}
+      # Enables SSE-S3 (AES-256) server-side encryption with a local key.
+      MINIO_KMS_SECRET_KEY: ${MINIO_KMS_SECRET_KEY:?run npm run storage:up}
+      # Browsers upload straight to storage with presigned URLs, so the app origins must be allowed.
+      MINIO_API_CORS_ALLOW_ORIGIN: "http://localhost:5173,http://127.0.0.1:5173"
+    volumes:
+      - evidence:/data
+    healthcheck:
+      test: ["CMD", "minio", "--version"]
+      interval: 10s
+
+volumes:
+  evidence:

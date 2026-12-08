@@ -2,7 +2,8 @@ import { DEFAULT_AUDIT_CONFIG } from '../audit/config'
 import type { AuditConfig } from '../audit/types'
 import { backend } from '../backend'
 import { sha256HexOfText } from '../hash'
-import { evidenceStore } from '../store/evidenceStore'
+import { apiAsUser, putToStorage } from '../api'
+import { ACCOUNT_STORE_LABEL } from '../store/evidenceStore'
 import type { ShareEvent } from '../share'
 import type {
   ClaimView,
@@ -90,8 +91,6 @@ export async function createProperty(input: {
 
 export class BackendRepository implements WorkspaceRepository {
   readonly kind = 'backend' as const
-  private readonly urls = new Map<string, string>()
-
   private readonly workspaceId: string
 
   constructor(workspaceId: string) {
@@ -128,50 +127,50 @@ export class BackendRepository implements WorkspaceRepository {
     }
   }
 
-  private async urlFor(storageKey: string): Promise<string> {
-    const cached = this.urls.get(storageKey)
-    if (cached) return cached
-    const file = await evidenceStore().get(storageKey)
-    if (!file) return ''
-    const url = URL.createObjectURL(new Blob([file.bytes as BlobPart], { type: file.mime }))
-    this.urls.set(storageKey, url)
-    return url
+  private async signedUrls(): Promise<Record<string, string>> {
+    try {
+      return (await apiAsUser<{ urls: Record<string, string> }>('/api/evidence/urls', { body: { workspaceId: this.workspaceId } })).urls
+    } catch (e) {
+      // Records still load without images; the cards say the photo is unavailable.
+      console.warn('Could not get photo links:', e instanceof Error ? e.message : e)
+      return {}
+    }
   }
 
   async load(): Promise<WorkspaceView> {
+    // Records first: links are requested only for a property the user can actually open.
     const raw = await this.raw()
+    const urls = raw.evidence.length > 0 ? await this.signedUrls() : {}
     const evidenceIds = new Set(raw.evidence.map((e) => e.id))
     const tokenByItem = new Map(raw.tokens.filter((t) => evidenceIds.has(t.evidence_item_id)).map((t) => [t.evidence_item_id, t]))
     const chainByItem = new Map(raw.chain.map((c) => [c.evidence_item_id, c]))
 
-    const evidence: EvidenceView[] = await Promise.all(
-      raw.evidence.map(async (e) => {
-        const token = tokenByItem.get(e.id)
-        const chain = chainByItem.get(e.id)
-        return {
-          id: e.id,
-          roomId: e.room_id,
-          phase: e.phase,
-          baselineItemId: e.baseline_item_id ?? undefined,
-          sha256: e.sha256,
-          bytes: Number(e.bytes),
-          mime: e.mime,
-          capturedAtUtc: utc(e.captured_at),
-          provenance: e.provenance,
-          exifDateTimeOriginal: e.exif_datetime_original ?? undefined,
-          exifOffset: e.exif_offset ?? undefined,
-          flags: e.flags ?? [],
-          tags: e.tags ?? [],
-          note: e.note ?? '',
-          timestamp:
-            token && token.status === 'ok'
-              ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64 }
-              : undefined,
-          chain: chain ? { seq: chain.seq, chainHash: chain.chain_hash } : undefined,
-          imageUrl: await this.urlFor(e.storage_key),
-        } satisfies EvidenceView
-      }),
-    )
+    const evidence: EvidenceView[] = raw.evidence.map((e) => {
+      const token = tokenByItem.get(e.id)
+      const chain = chainByItem.get(e.id)
+      return {
+        id: e.id,
+        roomId: e.room_id,
+        phase: e.phase,
+        baselineItemId: e.baseline_item_id ?? undefined,
+        sha256: e.sha256,
+        bytes: Number(e.bytes),
+        mime: e.mime,
+        capturedAtUtc: utc(e.captured_at),
+        provenance: e.provenance,
+        exifDateTimeOriginal: e.exif_datetime_original ?? undefined,
+        exifOffset: e.exif_offset ?? undefined,
+        flags: e.flags ?? [],
+        tags: e.tags ?? [],
+        note: e.note ?? '',
+        timestamp:
+          token && token.status === 'ok'
+            ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64 }
+            : undefined,
+        chain: chain ? { seq: chain.seq, chainHash: chain.chain_hash } : undefined,
+        imageUrl: urls[e.id] ?? '',
+      } satisfies EvidenceView
+    })
 
     const w = raw.workspace
     return {
@@ -205,7 +204,7 @@ export class BackendRepository implements WorkspaceRepository {
         events: raw.events.map((e): ShareEvent => ({ kind: e.kind, atUtc: utc(e.at_utc) })),
       },
       disclaimer: 'Not legal advice. Deposit rules vary by jurisdiction.',
-      storageLabel: evidenceStore().label,
+      storageLabel: ACCOUNT_STORE_LABEL,
     }
   }
 
@@ -219,7 +218,11 @@ export class BackendRepository implements WorkspaceRepository {
 
   async addEvidence(input: NewEvidence) {
     const b = backend()
-    const storageKey = `${this.workspaceId}/${crypto.randomUUID()}`
+    // 1. A presigned PUT under this workspace's prefix (the server checks access through RLS first).
+    const upload = await apiAsUser<{ key: string; url: string; headers: Record<string, string> }>('/api/evidence/upload-url', {
+      body: { workspaceId: this.workspaceId, mime: input.mime, bytes: input.bytes.length, sha256: input.sha256 },
+    })
+    // 2. The record, as the user.
     const item = unwrap<Row>(
       await b
         .from('evidence_items')
@@ -228,7 +231,7 @@ export class BackendRepository implements WorkspaceRepository {
           room_id: input.roomId,
           phase: input.phase,
           baseline_item_id: input.baselineItemId ?? null,
-          storage_key: storageKey,
+          storage_key: upload.key,
           sha256: input.sha256,
           mime: input.mime,
           bytes: input.bytes.length,
@@ -272,9 +275,11 @@ export class BackendRepository implements WorkspaceRepository {
           'Could not extend the hash chain',
         )
       }
-      await evidenceStore().put(storageKey, input.bytes, input.mime)
+      // 3. The bytes, straight to storage. Storage rejects them unless SSE-S3 and the SHA-256 match.
+      await putToStorage(upload.url, upload.headers, input.bytes)
     } catch (error) {
-      await b.from('evidence_items').delete().eq('id', item.id) // cascades the token and chain rows
+      // Removes the row (and its token and chain rows) and any object, so nothing is left half-saved.
+      await apiAsUser(`/api/evidence/${item.id}`, { method: 'DELETE' }).catch(() => undefined)
       throw error
     }
   }
@@ -288,15 +293,7 @@ export class BackendRepository implements WorkspaceRepository {
   }
 
   async removeEvidence(id: string) {
-    const b = backend()
-    const row = unwrap<Row | null>(await b.from('evidence_items').select('storage_key').eq('id', id).maybeSingle(), 'Could not find the photo')
-    unwrap(await b.from('evidence_items').delete().eq('id', id).select(), 'Could not delete the photo')
-    if (row) {
-      await evidenceStore().delete(row.storage_key)
-      const url = this.urls.get(row.storage_key)
-      if (url) URL.revokeObjectURL(url)
-      this.urls.delete(row.storage_key)
-    }
+    await apiAsUser(`/api/evidence/${id}`, { method: 'DELETE' })
   }
 
   async saveClaim(claim: ClaimView) {
@@ -365,38 +362,12 @@ export class BackendRepository implements WorkspaceRepository {
   }
 
   async purge(): Promise<PurgeReceipt> {
-    const b = backend()
-    const raw = await this.raw()
-    const evidenceIds = new Set(raw.evidence.map((e) => e.id))
-    const rowsDeleted =
-      raw.evidence.length +
-      raw.tokens.filter((t) => evidenceIds.has(t.evidence_item_id)).length +
-      raw.chain.length +
-      (raw.link ? 1 : 0) +
-      raw.events.length
-    unwrap(await b.from('evidence_items').delete().eq('workspace_id', this.workspaceId).select(), 'Could not delete the evidence')
-    unwrap(await b.from('share_links').delete().eq('workspace_id', this.workspaceId).select(), 'Could not delete the share link')
-    const objectsDeleted = await evidenceStore().deletePrefix(`${this.workspaceId}/`)
-    for (const url of this.urls.values()) URL.revokeObjectURL(url)
-    this.urls.clear()
+    // The server deletes the rows as the user (RLS) and the S3 objects under this workspace's prefix.
+    const receipt = await apiAsUser<PurgeReceipt>(`/api/workspaces/${this.workspaceId}/purge`, { method: 'POST' })
     localStorage.removeItem(tokenKey(this.workspaceId))
-    const receipt = unwrap<Row>(
-      await b
-        .from('purge_receipts')
-        .insert({
-          workspace_id: this.workspaceId,
-          workspace_label: raw.workspace.name,
-          objects_deleted: objectsDeleted,
-          rows_deleted: rowsDeleted,
-        })
-        .select()
-        .single(),
-      'Evidence was deleted, but the purge receipt could not be saved',
-    )
-    return { objectsDeleted, rowsDeleted, atUtc: utc(receipt.at_utc) }
+    return receipt
   }
 }
-
 const repos = new Map<string, BackendRepository>()
 export function backendRepository(workspaceId: string): BackendRepository {
   let repo = repos.get(workspaceId)

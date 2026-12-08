@@ -1,5 +1,6 @@
 import { nextChainRow } from '../hash'
 import { DEMO_WORKSPACE_ID, getDemoWorkspace, type DemoWorkspace } from '../demo/seed'
+import { browserEvidenceStore } from '../store/evidenceStore'
 import type { ShareEvent } from '../share'
 import type {
   ClaimView,
@@ -10,7 +11,14 @@ import type {
   WorkspaceView,
 } from './types'
 
-export const DEMO_STORAGE_LABEL = 'Demo data lives only in this tab and is discarded when you leave the demo.'
+export const DEMO_STORAGE_LABEL = 'Demo data lives only in this browser: photos you add are kept in IndexedDB and cleared when you leave the demo.'
+
+/** IndexedDB key prefix for photos added in the demo. */
+export const DEMO_PREFIX = 'demo/'
+
+function clearDemoFiles(): void {
+  void browserEvidenceStore()?.deletePrefix(DEMO_PREFIX).catch(() => undefined)
+}
 
 interface DemoState {
   workspace: DemoWorkspace
@@ -74,6 +82,7 @@ let state: DemoState = newState()
 /** Discards every demo edit and re-seeds. Called when a visitor enters or leaves the demo. */
 export function resetDemo(): void {
   for (const e of state.evidence) if (e.imageUrl.startsWith('blob:')) URL.revokeObjectURL(e.imageUrl)
+  clearDemoFiles()
   state = newState()
 }
 
@@ -107,8 +116,11 @@ export const demoRepository: WorkspaceRepository = {
 
   async addEvidence(input: NewEvidence) {
     await state.ready
+    const id = crypto.randomUUID()
+    // Kept in IndexedDB so the photo stays on this device; nothing is uploaded from the demo.
+    await browserEvidenceStore()?.put(DEMO_PREFIX + id, input.bytes, input.mime)
     const view: EvidenceView = {
-      id: crypto.randomUUID(),
+      id,
       roomId: input.roomId,
       phase: input.phase,
       baselineItemId: input.baselineItemId,
@@ -142,6 +154,7 @@ export const demoRepository: WorkspaceRepository = {
   async removeEvidence(id) {
     const item = state.evidence.find((e) => e.id === id)
     if (item?.imageUrl.startsWith('blob:')) URL.revokeObjectURL(item.imageUrl)
+    await browserEvidenceStore()?.delete(DEMO_PREFIX + id).catch(() => undefined)
     state.evidence = state.evidence.filter((e) => e.id !== id)
     for (const c of state.claims) {
       if (c.baselineItemId === id) c.baselineItemId = undefined
@@ -176,6 +189,7 @@ export const demoRepository: WorkspaceRepository = {
     const objectsDeleted = state.evidence.length
     const rowsDeleted = state.evidence.length + state.chainCount + state.shareEvents.length
     for (const e of state.evidence) if (e.imageUrl.startsWith('blob:')) URL.revokeObjectURL(e.imageUrl)
+    await browserEvidenceStore()?.deletePrefix(DEMO_PREFIX).catch(() => 0)
     state.evidence = []
     state.shareEvents = []
     state.chainCount = 0
