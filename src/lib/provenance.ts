@@ -1,0 +1,50 @@
+/**
+ * Evidence provenance. This file is the only place the labels are written out.
+ *
+ * Tier 1: captured live in the app. SHA-256 plus an RFC 3161 timestamp token from a
+ *         Time Stamping Authority, or, when the TSA is unreachable, a labelled hash-chain fallback.
+ * Tier 2: imported afterwards ("I already moved in"). The date comes from the photo's own EXIF
+ *         metadata or from the tenant, so it is self-reported and never presented as independently timestamped.
+ */
+export const PROVENANCE_VALUES = ['live_tsa', 'live_chain', 'retro_exif', 'retro_manual'] as const
+
+export type Provenance = (typeof PROVENANCE_VALUES)[number]
+export type EvidenceTier = 1 | 2
+
+export const PROVENANCE_LABELS: Readonly<Record<Provenance, string>> = {
+  live_tsa: 'Live Capture (RFC 3161 timestamped)',
+  live_chain: 'Live Capture (hash-chain)',
+  retro_exif: 'Retroactive / Self-Reported EXIF',
+  retro_manual: 'Retroactive / Self-Reported date',
+}
+
+export const PROVENANCE_TIER: Readonly<Record<Provenance, EvidenceTier>> = {
+  live_tsa: 1,
+  live_chain: 1,
+  retro_exif: 2,
+  retro_manual: 2,
+}
+
+export function tierOf(provenance: Provenance): EvidenceTier {
+  return PROVENANCE_TIER[provenance]
+}
+
+export function isRetroactive(provenance: Provenance): boolean {
+  return PROVENANCE_TIER[provenance] === 2
+}
+
+export function labelFor(provenance: Provenance): string {
+  return PROVENANCE_LABELS[provenance]
+}
+
+/** What each label does and does not prove. Shown next to the label in the UI and reports. */
+export const PROVENANCE_EXPLANATIONS: Readonly<Record<Provenance, string>> = {
+  live_tsa:
+    'Hashed in the browser and stamped by an independent time authority (RFC 3161). The token proves this exact file existed at that time.',
+  live_chain:
+    'Hashed in the browser and linked into this workspace’s hash chain. The chain proves order within this workspace, not an external time. An RFC 3161 token is requested again later.',
+  retro_exif:
+    'Imported after the fact. The date is read from the photo’s own EXIF metadata, which the phone wrote and anyone can edit. It is self-reported, not independently timestamped.',
+  retro_manual:
+    'Imported after the fact with no capture date in the file. The date was entered by the tenant and is self-reported, not independently timestamped.',
+}

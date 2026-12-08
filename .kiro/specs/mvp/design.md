@@ -47,15 +47,15 @@ All tables: `owner_id text not null default auth.uid()`, RLS enabled, policies f
 | `hash_chain` | id, workspace_id, seq, item_sha256, captured_at, prev_hash, chain_hash; unique (workspace_id, seq) |
 | `claims` | id, workspace_id, description, category, amount_cents, baseline_item_id, move_out_item_id, invoice_ref, invoice_total_cents, replacement_age_basis |
 | `audit_runs` | id, workspace_id, input jsonb, result jsonb, engine_version, created_at |
-| `share_links` | id, workspace_id, token_hash, expires_at, revoked_at, notice_sent_at, first_opened_at, created_at |
-| `share_events` | id, share_link_id, kind (`created`/`notice_sent`/`opened`/`revoked`), at_utc |
+| `share_links` | id, workspace_id, token_hash, expires_at, created_at (state lives in `share_events`, so a tenant cannot edit it) |
+| `share_events` | id, share_link_id, kind (`created`/`notice_sent`/`opened`/`acknowledged`/`revoked`), at_utc (database clock; the client cannot set it). Tenants may insert only `created`, `notice_sent` and `revoked`; `opened` and `acknowledged` come from the server route |
 | `purge_receipts` | id, workspace_id, objects_deleted, rows_deleted, at_utc |
 
 Landlord access to a share link must not use `authenticated` RLS. The landlord view reads a snapshot of the packet through a server-side route that checks `token_hash` (SHA-256 of the token) and expiry, and writes the `opened` event. Tokens are random 256-bit values and are never stored in plain text.
 
 ## Demo mode
 
-`lib/demo/seed.ts` exports a static `Unit 4B — Move-Out Checkout Simulation` dataset (lease 2023-09-01 to 2025-08-31, deposit 240000 cents, 4 rooms, bundled small JPEGs in `public/demo/` with before/after pairs and precomputed hashes, claims covering every audit outcome). The app mounts it into an in-memory store with the same interface as the backend repository, so UI code has one path. No demo rows are written to PostgreSQL, so no public table or anonymous grant exists.
+`lib/demo/seed.ts` exports a static `Unit 4B — Move-Out Checkout Simulation` dataset (lease 2023-09-01 to 2025-09-01 (24 whole months), deposit 240000 cents, 4 rooms, bundled small JPEGs in `public/demo/` with before/after pairs and precomputed hashes, claims covering every audit outcome). The app mounts it into an in-memory store with the same interface as the backend repository, so UI code has one path. No demo rows are written to PostgreSQL, so no public table or anonymous grant exists.
 
 ## Capture flows
 
@@ -63,7 +63,7 @@ Landlord access to a share link must not use `authenticated` RLS. The landlord v
 
 1. File input with `capture="environment"`, or `getUserMedia` where available.
 2. `crypto.subtle.digest('SHA-256', arrayBuffer)` gives the digest.
-3. Request an RFC 3161 token: build a `TimeStampReq` (DER, SHA-256 OID, nonce, certReq true) in `lib/tsa.ts` and POST `application/timestamp-query` to a TSA. Browsers are blocked by CORS on most TSAs, so the request goes through a small server-side proxy route (also needed to keep the TSA list configurable). Candidate TSAs are free public services; the exact list is chosen and rate-limit-tested in task T6.
+3. Request an RFC 3161 token: build a `TimeStampReq` (DER, SHA-256 OID, nonce, certReq true) in `lib/tsa.ts` and POST `application/timestamp-query` to a TSA. Browsers are blocked by CORS on most TSAs, so the request goes through a small server-side proxy route (also needed to keep the TSA list configurable). Checked on 2026-12-08 with a real request: `http://timestamp.digicert.com` and `http://timestamp.sectigo.com` both returned granted SHA-256 tokens that `lib/tsa` parsed and verified (imprint and nonce). `freetsa.org` returned a server-side rejection that day. These endpoints are plain HTTP, which also rules out calling them from an HTTPS page, so the proxy stays. Rate limits and terms of use are still to be checked in task T6.
 4. Store `.tsr` base64 and parsed `genTime`. Verify that the message imprint equals the digest. Full certificate-chain validation is out of MVP scope and the UI states "token stored; chain validation not performed in-app".
 5. On failure, append to `hash_chain` in a transaction and mark the item `live_chain`. A retry job (client-triggered on next load) upgrades it when a token arrives. The chain proves ordering within this workspace, not external time, and the label says so.
 
@@ -83,8 +83,8 @@ Pure functions, no `Date.now()`, no `Math.random()`, no I/O. Inputs are plain da
 
 ```ts
 type Outcome =
-  | 'accepted' | 'reduced' | 'rejected_preexisting'
-  | 'needs_itemization' | 'rejected_wear_and_tear'
+  | 'approved' | 'approved_reduced' | 'disputed_preexisting'
+  | 'disputed_wear_and_tear' | 'disputed_unitemized'
 
 interface AuditInput {
   lease: { startISO: string; endISO: string; depositCents: number }
@@ -104,13 +104,16 @@ interface AuditResult {
 }
 ```
 
-Evaluation order per claim (first match decides, later checks still add reasons):
+Evaluation order per claim (first match decides; earlier checks win):
 
-1. Pre-existing: claim has a `baselineItemId` whose tags or note intersect the claim's `defectTag`, so `allowed = 0`, `rejected_preexisting`.
-2. Itemization: `amount >= threshold` and (no `invoiceRef` or `invoiceTotalCents !== amount`), so `needs_itemization`, `allowed = 0` until resolved. A "Request Itemization" message is generated from the missing fields.
-3. Wear and tear: category is in the life table, so `allowed = roundHalfUp(cost × max(0, life − months) / life)` using integer arithmetic (`(cost × remaining + life/2) / life` with `BigInt` or a safe-range assertion). `allowed = 0` gives `rejected_wear_and_tear`; `0 < allowed < cost` gives `reduced`.
-4. Otherwise `accepted` with `allowed = amount`.
+1. Pre-existing: the claim's `defectTag` is on a move-in item in scope (the claim's `baselineItemId`, else any baseline item in its `roomId`; a tag with neither matches nothing), so `allowed = 0`, `disputed_preexisting`. If every matching item is Tier 2, a `self_reported_baseline` reason is added.
+2. Wear and tear: the category is in the life table, so `allowed = roundHalfUp(cost × max(0, life − age) / life)` where `age = ageAtMoveInMonths + tenancyMonths`, in integer arithmetic: `floor((2 × cost × remaining + life) / (2 × life))`. `allowed = 0` gives `disputed_wear_and_tear`. `0 < allowed < cost` is kept as `approved_reduced` unless step 3 fails.
+3. Itemization: `amount >= threshold` and (no invoice reference, no invoice total, or `invoiceTotal !== amount`), so `disputed_unitemized`, `allowed = 0` until resolved, with the list of gaps. A "Request Itemization" message is generated from those gaps. Below the threshold no invoice is required.
+4. Otherwise `approved` (full amount) or `approved_reduced` (depreciated share).
 
+Wear and tear runs before itemization on purpose: an item with no value left needs no invoice to be disputed.
+
+Defaults (`DEFAULT_AUDIT_CONFIG`): itemization threshold 5000 cents; useful life in months: painting 36, carpet 60, flooring 84, blinds 60, appliance 120. Cleaning, repair and other are not depreciated.
 Tenancy months = whole months between `startISO` and `endISO` (floor, day-of-month aware), computed with a small date-only helper (no `Date` local-time parsing). Totals: `allowed = Σ allowedCents`, `disputed = claimed − allowed`, `refundDue = deposit − allowed` (negative means balance beyond deposit).
 
 Tests (`vitest`): one fixture per outcome, rounding at .5 cents, tenancy 0 / exact life / over life, threshold boundary (equal and one cent below), invoice mismatch, duplicate claims, and a reconciliation invariant over generated inputs.
@@ -122,7 +125,7 @@ Tests (`vitest`): one fixture per outcome, rounding at .5 cents, tenancy 0 / exa
 
 ## Privacy and landlord fallback
 
-- Share link flow: create, "Mark notice sent" (records `notice_sent_at`, tenant sends through their own email or messenger with the generated text), landlord opens (records `first_opened_at`). Status derives from timestamps and a configurable window: `Unacknowledged — Notice Sent & Logged (UTC)` when `notice_sent_at` is set, no open, and the window passed. The status text is a constant, covered by a unit test.
+- Share link flow: create, "Mark notice sent" (inserts a `notice_sent` row in `share_events`, stamped by the database clock; the tenant sends through their own email or messenger with the generated text), the landlord opens it (the server route inserts `opened`) and may press "Acknowledge receipt" (`acknowledged`). Status derives from the event log and a configurable window: `Unacknowledged — Notice Sent & Logged (UTC)` when a `notice_sent` event exists, there is no `opened` or `acknowledged` event, and the window has passed. The status text is a constant, covered by a unit test.
 - Storage encryption: bucket default encryption SSE-S3, `BlockPublicAccess` all on, bucket policy denying non-TLS. Signed URLs expire in 300 s.
 - Purge: typed confirmation, then delete objects under `workspace/<id>/`, delete rows, write a receipt.
 - No analytics SDKs. Content-Security-Policy `connect-src` limited to self, the backend URL, and the storage endpoint.

@@ -1,10 +1,12 @@
 # Implementation plan: handoverproof MVP
 
+Wave 1 (done locally): 2.1, 2.2, T3, 5.1, 6.1, 9.1, plus the chain function from 6.3. Not in Wave 1: 2.3 (needs go-ahead), 5.2 EXIF, 6.2 proxy, 6.4 verify UI, and everything that needs storage (T0).
+
 Requirement numbers refer to `requirements.md`. Each task ends with the check to run. Do not run `aws amplifygen3 deploy` until the user says so.
 
 - [ ] T0. Resolve open design questions (blocking T4, T6, T9, T11)
   - Decide storage approach (MinIO dev stand-in, `bytea` fallback, or cloud-only S3) and where server-side routes run (presign, TSA proxy, landlord view, purge).
-  - Pick public TSAs and test one request from this machine.
+  - Pick public TSAs. A request from this machine to DigiCert and Sectigo returned granted tokens that `lib/tsa` verified; both are plain HTTP, so a proxy is needed. Rate limits and terms still to check.
   - _Requirements: 2, 5_
 
 - [ ] 1. App shell and routing
@@ -15,18 +17,18 @@ Requirement numbers refer to `requirements.md`. Each task ends with the check to
   - _Requirements: 1.1, 1.5_
 
 - [ ] 2. Database migrations (`migrations/`)
-  - [ ] 2.1 `workspaces`, `rooms`, `evidence_items`, `timestamp_tokens`, `hash_chain` with grants, RLS, owner policies
-  - [ ] 2.2 `claims`, `audit_runs`, `share_links`, `share_events`, `purge_receipts`
-  - [ ] 2.3 Scripted two-user RLS check (local only)
+  - [x] 2.1 `workspaces`, `rooms`, `evidence_items`, `timestamp_tokens`, `hash_chain` with grants, RLS, owner policies
+  - [x] 2.2 `claims`, `audit_runs`, `share_links`, `share_events`, `purge_receipts`
+  - [ ] 2.3 Scripted two-user RLS check (local only). Script written in `scripts/check-rls.mjs`; not run yet because it creates two test users and needs the user's go-ahead
   - Check: `aws amplifygen3 local migration apply`, `local db lint`, RLS script prints `OK`.
   - _Requirements: 1.5, NFR 1_
 
-- [ ] 3. Audit engine (pure TypeScript) — can start now, no dependencies
-  - [ ] 3.1 Types, config defaults, date-only month helper
-  - [ ] 3.2 Integer-cent amortization with half-up rounding
-  - [ ] 3.3 Outcome rules: pre-existing, itemization, wear and tear, accepted
-  - [ ] 3.4 Totals and reconciliation
-  - [ ] 3.5 Vitest suite (every outcome, rounding, boundaries, invariant over generated inputs)
+- [x] 3. Audit engine (pure TypeScript). Done in Wave 1; outcome names are `approved`, `approved_reduced`, `disputed_preexisting`, `disputed_wear_and_tear`, `disputed_unitemized`
+  - [x] 3.1 Types, config defaults, date-only month helper
+  - [x] 3.2 Integer-cent amortization with half-up rounding
+  - [x] 3.3 Outcome rules: pre-existing, itemization, wear and tear, accepted
+  - [x] 3.4 Totals and reconciliation
+  - [x] 3.5 Vitest suite (every outcome, rounding, boundaries, invariant over generated inputs)
   - Check: `npm test`.
   - _Requirements: 4.1 to 4.7_
 
@@ -38,15 +40,15 @@ Requirement numbers refer to `requirements.md`. Each task ends with the check to
   - _Requirements: 5.4, 5.7_
 
 - [ ] 5. Hashing and EXIF utilities
-  - [ ] 5.1 `lib/hash.ts` SHA-256 (hex) with known-vector tests
+  - [x] 5.1 `lib/hash.ts` SHA-256 (hex) with known-vector tests
   - [ ] 5.2 `lib/exif.ts` DateTimeOriginal and offset, flag logic with fixture images
   - Check: `npm test`.
   - _Requirements: 2.2, Tier 2_
 
 - [ ] 6. RFC 3161 timestamping and hash chain (after T0)
-  - [ ] 6.1 DER `TimeStampReq` builder, `TimeStampResp` parser, imprint check
+  - [x] 6.1 DER `TimeStampReq` builder, `TimeStampResp` parser, imprint check
   - [ ] 6.2 TSA proxy route
-  - [ ] 6.3 `chain_hash` function with tests, fallback path, retry upgrade
+  - [ ] 6.3 `chain_hash` function with tests (done in `lib/hash.ts`); fallback path and retry upgrade in the capture flow (not done)
   - [ ] 6.4 Verify action in UI
   - Check: unit tests for DER and chain; one live token stored and verified.
   - _Requirements: 2 Tier 1_
@@ -66,7 +68,7 @@ Requirement numbers refer to `requirements.md`. Each task ends with the check to
   - _Requirements: 3_
 
 - [ ] 9. Demo mode
-  - [ ] 9.1 Static seed for "Unit 4B — Move-Out Checkout Simulation" with bundled images and precomputed hashes
+  - [x] 9.1 Static seed for "Unit 4B — Move-Out Checkout Simulation" with bundled images and precomputed hashes
   - [ ] 9.2 In-memory repository with the same interface as the backend repository
   - [ ] 9.3 Landing page 1-click entry, no login, edits discarded on exit
   - Check: fresh browser, one click, all hero moments reachable; no network writes.

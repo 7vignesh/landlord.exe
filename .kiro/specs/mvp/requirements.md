@@ -23,7 +23,7 @@ The audit produces arithmetic and evidence references, not legal advice. Every r
 Acceptance criteria:
 
 1. WHEN a visitor opens the landing page THEN the system SHALL show a "Try the demo" button next to "Sign in / Create account", with no login wall before it.
-2. WHEN the visitor clicks "Try the demo" THEN the system SHALL open a pre-seeded workspace named "Unit 4B — Move-Out Checkout Simulation" containing a lease (start, end, deposit), move-in evidence items for at least 4 rooms with known pre-existing defects, matching move-out items, and at least 5 landlord claims covering each audit outcome.
+2. WHEN the visitor clicks "Try the demo" THEN the system SHALL open a pre-seeded workspace named "Unit 4B — Move-Out Checkout Simulation" containing a lease (2023-09-01 to 2025-09-01, 24 months, deposit 2,400.00), move-in evidence items for at least 4 rooms with known pre-existing defects, matching move-out items, and at least 5 landlord claims covering each audit outcome.
 3. The demo workspace SHALL be read-only toward the server for shared data: demo edits live in browser memory and never write to another user's rows.
 4. WHEN a visitor leaves the demo THEN the system SHALL discard demo edits.
 5. Amplify Auth (email and password) SHALL remain available for personal accounts, and a user who signs in SHALL see only their own workspaces (row level security).
@@ -72,13 +72,13 @@ Acceptance criteria:
 Acceptance criteria:
 
 1. The audit engine SHALL be a pure TypeScript module with no network, clock, or random access; the same input SHALL always give the same output.
-2. For each claim the engine SHALL return one outcome: `accepted`, `reduced`, `rejected_preexisting`, `needs_itemization`, or `rejected_wear_and_tear`, plus the allowed amount, the disputed amount, and a list of reasons that cite evidence item ids or lease terms.
-3. Pre-existing defects: IF a claim is linked to a baseline item whose note or tag marks the same defect THEN the engine SHALL reject it as `rejected_preexisting`.
-4. Wear and tear: the engine SHALL amortize replacement-type claims (for example paint, carpet) over a configurable useful life table; allowed amount = `cost × max(0, 1 − tenancy_months / useful_life_months)`, rounded half-up to the cent, using integer cents throughout. Tenancy months SHALL be derived from lease dates.
-5. Itemization: IF a claim above a configurable threshold has no invoice reference, or its invoice total differs from the claim amount, THEN the engine SHALL mark it `needs_itemization` and exclude it from the allowed total until resolved.
+2. For each claim the engine SHALL return one outcome: `approved`, `approved_reduced`, `disputed_preexisting`, `disputed_wear_and_tear`, or `disputed_unitemized`, plus the allowed amount, the disputed amount, and a list of reasons that cite evidence item ids or lease terms.
+3. Pre-existing defects: IF a claim is linked to a baseline item whose note or tag marks the same defect THEN the engine SHALL mark it `disputed_preexisting` and allow $0.
+4. Wear and tear: the engine SHALL amortize replacement-type claims (for example paint, carpet) over a configurable useful life table; allowed amount = `cost × max(0, 1 − tenancy_months / useful_life_months)`, rounded half-up to the cent, using integer cents throughout. Tenancy months SHALL be derived from lease dates as whole calendar months. A claim MAY record the item's age at move-in, which is added to the tenancy months. An item with no value left SHALL be marked `disputed_wear_and_tear`; a partly depreciated one `approved_reduced`.
+5. Itemization: IF a claim above a configurable threshold has no invoice reference, or its invoice total differs from the claim amount, THEN the engine SHALL mark it `disputed_unitemized` and exclude it from the allowed total until resolved.
 6. The engine SHALL return totals (deposit, claimed, allowed, disputed, refund due) that reconcile exactly: `refund_due = deposit − allowed_total`. If allowed total exceeds the deposit, `refund_due` is negative and reported as "balance claimed beyond deposit".
 7. The engine SHALL be covered by Vitest tests including every outcome, rounding edges, zero-month and over-life tenancies, and a property-style reconciliation check.
-8. WHEN a claim is `needs_itemization` THEN the system SHALL offer a "Request Itemization" action that generates a polite message listing the missing items, with copy-to-clipboard and `mailto:` output.
+8. WHEN a claim is `disputed_unitemized` THEN the system SHALL offer a "Request Itemization" action that generates a polite message listing the missing items, with copy-to-clipboard and `mailto:` output.
 9. The system SHALL generate a printable, evidence-first Settlement Report (print stylesheet, A4/Letter) that lists, per claim: the claim, the verdict, reasons, and the linked before/after photos with hashes and provenance labels, followed by totals and a neutral proposed settlement message.
 10. Every report SHALL include the disclaimer that it is not legal advice and that deposit rules vary by jurisdiction.
 
