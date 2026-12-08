@@ -1,16 +1,20 @@
-import type { AuditInput, BaselineItem, Claim, Lease } from '../audit/types'
+import { DEFAULT_AUDIT_CONFIG } from '../audit/config'
+import type { AuditConfig, AuditInput, BaselineItem, Claim, Lease } from '../audit/types'
 import type { Provenance } from '../provenance'
 import { DEMO_ASSETS, type DemoAssetKey } from './assets.generated'
 
 /**
  * Static, in-browser demo workspace. It is never written to PostgreSQL, so it needs no public
  * table or anonymous grant, and it is reachable with no login. The photos are illustrations,
- * and the "timestamp tokens" on demo items are simulated and labelled as such.
+ * and the "timestamp tokens" on seeded items are simulated and labelled as such.
+ *
+ * All money is in paise (1/100 rupee), as integers.
  */
 export const DEMO_WORKSPACE_ID = 'demo-unit-4b'
 export const DEMO_WORKSPACE_NAME = 'Unit 4B — Move-Out Checkout Simulation'
+export const DEMO_SHARE_TOKEN = 'demo'
 export const DEMO_DISCLAIMER =
-  'This is a simulation with illustrative images and sample data. Timestamp tokens shown here are simulated. The audit is arithmetic over the evidence, not legal advice.'
+  'This is a simulation with illustrative images and sample data. Timestamp tokens on the seeded photos are simulated. The audit is arithmetic over the evidence, not legal advice.'
 
 export interface DemoRoom {
   id: string
@@ -27,12 +31,12 @@ export interface DemoEvidenceItem {
   imageUrl: string
   sha256: string
   bytes: number
-  mime: 'image/svg+xml'
+  mime: string
   capturedAtUtc: string
   provenance: Provenance
   /** Tier 2 only: the date read from the photo's EXIF, as written (no zone). */
   exifDateTimeOriginal?: string
-  /** Tier 1 `live_tsa` only. Always simulated in the demo. */
+  /** Tier 1 `live_tsa` only. Always simulated on seeded items. */
   simulatedTimestamp?: { tsaName: string; genTimeUtc: string; simulated: true }
   tags: string[]
   note: string
@@ -45,32 +49,41 @@ export interface DemoClaim extends Claim {
   landlordNote: string
 }
 
+export interface ShareEventSeed {
+  kind: 'created' | 'notice_sent' | 'opened' | 'acknowledged' | 'revoked'
+  atUtc: string
+}
+
 export interface DemoWorkspace {
   isDemo: true
   id: string
   name: string
   addressLabel: string
   lease: Lease
+  config: AuditConfig
   rooms: DemoRoom[]
   evidence: DemoEvidenceItem[]
   claims: DemoClaim[]
+  share: { token: string; events: ShareEventSeed[] }
   disclaimer: string
 }
 
 function asset(key: DemoAssetKey) {
   const a = DEMO_ASSETS[key]
-  return { imageUrl: a.file, sha256: a.sha256, bytes: a.bytes, mime: 'image/svg+xml' as const }
+  return { imageUrl: a.file, sha256: a.sha256, bytes: a.bytes, mime: 'image/svg+xml' }
 }
 
 const SEED: DemoWorkspace = {
   isDemo: true,
   id: DEMO_WORKSPACE_ID,
   name: DEMO_WORKSPACE_NAME,
-  addressLabel: 'Unit 4B, Example Court (sample address)',
-  // Tenancy of exactly 24 whole months. Amounts are in cents.
-  lease: { startISO: '2023-09-01', endISO: '2025-09-01', depositCents: 240000 },
+  addressLabel: 'Unit 4B, Example Court, 2BHK (sample address)',
+  // Tenancy of exactly 24 whole months. Deposit ₹1,20,000.
+  lease: { startISO: '2023-09-01', endISO: '2025-09-01', depositCents: 12_000_000 },
+  // Charges of ₹1,000 or more need an itemized invoice.
+  config: { ...DEFAULT_AUDIT_CONFIG, itemizationThresholdCents: 100_000 },
   rooms: [
-    { id: 'living', name: 'Living room', sort: 1 },
+    { id: 'living', name: 'Living Room', sort: 1 },
     { id: 'kitchen', name: 'Kitchen', sort: 2 },
     { id: 'bedroom', name: 'Bedroom', sort: 3 },
     { id: 'bathroom', name: 'Bathroom', sort: 4 },
@@ -178,56 +191,72 @@ const SEED: DemoWorkspace = {
       flags: [],
     },
   ],
-  // One claim for every audit outcome. Amounts are in cents.
+  // One claim for every audit outcome. Amounts are in paise.
   claims: [
     {
       id: 'claim-paint',
-      description: 'Repaint living room',
+      description: 'Repainting living room and bedroom',
       category: 'painting',
-      amountCents: 60000,
-      invoice: { ref: 'INV-1042', totalCents: 60000 },
-      landlordNote: 'Repainting the whole living room after move-out.',
+      amountCents: 1_800_000, // ₹18,000, no invoice attached
+      landlordNote: 'Repainting after move-out. No invoice attached.',
       moveOutItemId: 'mo-living-1',
     },
     {
       id: 'claim-blinds',
       description: 'Replace bedroom blinds',
       category: 'blinds',
-      amountCents: 32000,
+      amountCents: 960_000, // ₹9,600
       ageAtMoveInMonths: 40, // about 3 years old when the tenancy began, per the move-in note
-      invoice: { ref: 'BLN-889', totalCents: 32000 },
+      invoice: { ref: 'BLN-889', totalCents: 960_000 },
       landlordNote: 'Blinds damaged, replacing with new.',
       moveOutItemId: 'mo-bedroom-1',
     },
     {
       id: 'claim-counter',
-      description: 'Countertop burn repair',
+      description: 'Kitchen countertop burn repair',
       category: 'repair',
-      amountCents: 18000,
+      amountCents: 540_000, // ₹5,400
       defectTag: 'countertop-burn',
       baselineItemId: 'mi-kitchen-1',
-      invoice: { ref: 'KIT-310', totalCents: 18000 },
+      invoice: { ref: 'KIT-310', totalCents: 540_000 },
       landlordNote: 'Burn mark on the kitchen countertop.',
       moveOutItemId: 'mo-kitchen-1',
+    },
+    {
+      id: 'claim-flooring',
+      description: 'Replace damaged bedroom laminate section',
+      category: 'flooring',
+      amountCents: 1_260_000, // ₹12,600
+      roomId: 'bedroom',
+      invoice: { ref: 'FLR-52', totalCents: 1_260_000 },
+      landlordNote: 'Laminate planks lifted near the window.',
     },
     {
       id: 'claim-cleaning',
       description: 'Deep cleaning',
       category: 'cleaning',
-      amountCents: 25000,
+      amountCents: 750_000, // ₹7,500, no invoice attached
       landlordNote: 'Deep clean of the whole unit. No invoice attached.',
     },
     {
       id: 'claim-towel-rail',
       description: 'Reattach and replace towel rail',
       category: 'repair',
-      amountCents: 8500,
+      amountCents: 255_000, // ₹2,550
       roomId: 'bathroom',
-      invoice: { ref: 'PLB-204', totalCents: 8500 },
+      invoice: { ref: 'PLB-204', totalCents: 255_000 },
       landlordNote: 'Towel rail pulled off the wall.',
       moveOutItemId: 'mo-bathroom-1',
     },
   ],
+  // The landlord was sent the share link two days after move-out and has not opened it.
+  share: {
+    token: DEMO_SHARE_TOKEN,
+    events: [
+      { kind: 'created', atUtc: '2025-09-02T08:55:00.000Z' },
+      { kind: 'notice_sent', atUtc: '2025-09-02T09:00:00.000Z' },
+    ],
+  },
   disclaimer: DEMO_DISCLAIMER,
 }
 
@@ -236,12 +265,12 @@ export function getDemoWorkspace(): DemoWorkspace {
   return structuredClone(SEED)
 }
 
-export function demoBaseline(workspace: DemoWorkspace): BaselineItem[] {
+export function demoBaseline(workspace: Pick<DemoWorkspace, 'evidence'>): BaselineItem[] {
   return workspace.evidence
     .filter((e) => e.phase === 'move_in')
     .map((e) => ({ id: e.id, roomId: e.roomId, tags: e.tags, note: e.note, provenance: e.provenance }))
 }
 
 export function demoAuditInput(workspace: DemoWorkspace): AuditInput {
-  return { lease: workspace.lease, baseline: demoBaseline(workspace), claims: workspace.claims }
+  return { lease: workspace.lease, baseline: demoBaseline(workspace), claims: workspace.claims, config: workspace.config }
 }

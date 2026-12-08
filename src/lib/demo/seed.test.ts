@@ -76,18 +76,20 @@ describe('demo workspace seed', () => {
     const result = runAudit(demoAuditInput(ws))
     expect(result.tenancyMonths).toBe(24)
     expect(Object.fromEntries(result.claims.map((c) => [c.claimId, [c.outcome, c.allowedCents]]))).toEqual({
-      'claim-paint': ['approved_reduced', 20000],
+      'claim-paint': ['disputed_unitemized', 0],
       'claim-blinds': ['disputed_wear_and_tear', 0],
       'claim-counter': ['disputed_preexisting', 0],
+      'claim-flooring': ['approved_reduced', 900_000],
       'claim-cleaning': ['disputed_unitemized', 0],
-      'claim-towel-rail': ['approved', 8500],
+      'claim-towel-rail': ['approved', 255_000],
     })
     expect(result.totals).toMatchObject({
-      claimedCents: 143500,
-      allowedCents: 28500,
-      disputedCents: 115000,
-      pendingItemizationCents: 25000,
-      refundDueCents: 211500,
+      depositCents: 12_000_000,
+      claimedCents: 5_565_000,
+      allowedCents: 1_155_000,
+      disputedCents: 4_410_000,
+      pendingItemizationCents: 2_550_000,
+      refundDueCents: 10_845_000,
     })
   })
 
@@ -96,8 +98,8 @@ describe('demo workspace seed', () => {
     const b = getDemoWorkspace()
     a.claims[0].amountCents = 1
     a.evidence.pop()
-    expect(b.claims[0].amountCents).toBe(60000)
+    expect(b.claims[0].amountCents).toBe(1_800_000)
     expect(b.evidence.length).toBe(8)
-    expect(getDemoWorkspace().claims[0].amountCents).toBe(60000)
+    expect(getDemoWorkspace().claims[0].amountCents).toBe(1_800_000)
   })
 })

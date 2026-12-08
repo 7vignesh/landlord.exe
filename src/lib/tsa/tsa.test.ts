@@ -1,36 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { bytesToBase64, bytesToHex } from '../bytes'
 import { sha256HexOfText } from '../hash'
-import { encode } from './der'
+import { fakeTimeStampResponse } from './testing'
 import { OID_SHA256, buildTimeStampReq, parseTimeStampResp, verifyTimestampResponse } from './index'
 
 const HASH = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' // SHA-256("abc")
 const NONCE = Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8)
 
-/** Builds a structurally valid TimeStampResp. Synthetic: the CMS signature is not real. */
-function fakeResponse(opts: { hash?: string; nonce?: Uint8Array; status?: number; genTime?: string; alg?: string } = {}): Uint8Array {
-  const status = opts.status ?? 0
-  const statusInfo = encode.sequence(encode.integer(status))
-  if (status > 1) return encode.sequence(statusInfo)
-  const tst = encode.sequence(
-    encode.integer(1),
-    encode.oid('1.2.3.4.1'),
-    encode.sequence(
-      encode.sequence(encode.oid(opts.alg ?? OID_SHA256), encode.null()),
-      encode.octetString(Uint8Array.from((opts.hash ?? HASH).match(/../g)!, (h) => parseInt(h, 16))),
-    ),
-    encode.integer(4242),
-    encode.generalizedTime(opts.genTime ?? '20250901101530Z'),
-    ...(opts.nonce ? [encode.integerFromBytes(opts.nonce)] : []),
-  )
-  const signedData = encode.sequence(
-    encode.integer(3),
-    encode.set(encode.sequence(encode.oid(OID_SHA256))),
-    encode.sequence(encode.oid('1.2.840.113549.1.9.16.1.4'), encode.context0(encode.octetString(tst))),
-  )
-  const token = encode.sequence(encode.oid('1.2.840.113549.1.7.2'), encode.context0(signedData))
-  return encode.sequence(statusInfo, token)
-}
+const fakeResponse = fakeTimeStampResponse
 
 describe('SHA-256 (Web Crypto)', () => {
   it('matches the published test vectors', async () => {

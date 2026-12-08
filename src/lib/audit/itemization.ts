@@ -8,6 +8,8 @@ export interface ItemizationRequestOptions {
   /** Shown as "by <date>". Pass it in; the generator never reads a clock. */
   replyByISO?: string
   currencySymbol?: string
+  /** Overrides the amount formatter, for example Indian digit grouping. Takes precedence over currencySymbol. */
+  format?: (cents: Cents) => string
 }
 
 export interface ItemizationRequest {
@@ -27,14 +29,14 @@ export function formatCents(cents: Cents, symbol = '$'): string {
   return `${negative ? '-' : ''}${symbol}${grouped}.${frac}`
 }
 
-function gapText(gap: ItemizationGap, claim: ClaimResult, symbol: string): string {
+function gapText(gap: ItemizationGap, claim: ClaimResult, fmt: (cents: Cents) => string): string {
   switch (gap) {
     case 'invoice_reference':
       return 'a copy of the invoice or receipt (or its reference number)'
     case 'invoice_total':
       return 'the invoice total'
     case 'invoice_total_mismatch':
-      return `an explanation of the difference between the invoice total (${formatCents(claim.itemization?.invoiceTotalCents ?? 0, symbol)}) and the amount claimed (${formatCents(claim.claimedCents, symbol)})`
+      return `an explanation of the difference between the invoice total (${fmt(claim.itemization?.invoiceTotalCents ?? 0)}) and the amount claimed (${fmt(claim.claimedCents)})`
   }
 }
 
@@ -52,6 +54,7 @@ export function buildItemizationRequest(
   options: ItemizationRequestOptions = {},
 ): ItemizationRequest | null {
   const symbol = options.currencySymbol ?? '$'
+  const fmt = options.format ?? ((cents: Cents) => formatCents(cents, symbol))
   const pending = result.claims.filter((c) => c.outcome === 'disputed_unitemized')
   if (pending.length === 0) return null
 
@@ -60,8 +63,8 @@ export function buildItemizationRequest(
   const plural = pending.length > 1
 
   const lines = pending.map((claim, index) => {
-    const missing = joinList((claim.itemization?.missing ?? []).map((gap) => gapText(gap, claim, symbol)))
-    return `${index + 1}. ${claim.description} (${formatCents(claim.claimedCents, symbol)}): could you please send ${missing}?`
+    const missing = joinList((claim.itemization?.missing ?? []).map((gap) => gapText(gap, claim, fmt)))
+    return `${index + 1}. ${claim.description} (${fmt(claim.claimedCents)}): could you please send ${missing}?`
   })
 
   const reply = options.replyByISO ? ` I would be grateful for a reply by ${options.replyByISO}.` : ''

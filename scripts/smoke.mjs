@@ -1,0 +1,225 @@
+// Browser smoke test for the demo (no login) and public routes. Uses the installed Edge or Chrome,
+// so nothing is downloaded. It never creates accounts.
+//
+//   node scripts/smoke.mjs [baseUrl]        (default http://localhost:5173)
+//
+// Fails (exit 1) on any console error, uncaught page error, failed same-origin request, or
+// horizontal overflow at 390x844. Screenshots go to .smoke/ (git-ignored).
+import { mkdirSync } from 'node:fs'
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+
+const base = process.argv[2] ?? 'http://localhost:5173'
+const outDir = '.smoke'
+mkdirSync(outDir, { recursive: true })
+
+const candidates = [
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+]
+const executablePath = candidates.find((p) => existsSync(p))
+if (!executablePath) throw new Error('No Edge or Chrome found')
+
+const problems = []
+const log = (msg) => console.log(msg)
+const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64')
+
+const browser = await chromium.launch({ executablePath, headless: true })
+
+async function run(name, viewport, steps) {
+  const context = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
+  const page = await context.newPage()
+  page.on('console', (m) => {
+    if (m.type() === 'error' || m.type() === 'warning') {
+      const text = m.text()
+      // The camera is not available headlessly; that is handled in the UI.
+      if (/getUserMedia|NotAllowedError|NotFoundError/.test(text)) return
+      problems.push(`[${name}] console.${m.type()}: ${text}`)
+    }
+  })
+  page.on('pageerror', (e) => problems.push(`[${name}] pageerror: ${e.message}`))
+  page.on('requestfailed', (r) => {
+    // ERR_ABORTED is the browser cancelling a request because the test navigated away.
+    if (r.url().startsWith(base) && r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`[${name}] request failed: ${r.url()} ${r.failure()?.errorText}`)
+  })
+  page.on('response', (r) => {
+    if (r.url().startsWith(base) && r.status() >= 400 && !r.url().includes('/api/tsa')) problems.push(`[${name}] HTTP ${r.status()}: ${r.url()}`)
+  })
+  try {
+    await steps(page, async (label) => {
+      await page.screenshot({ path: `${outDir}/${name}-${label}.png`, fullPage: true })
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      if (overflow > 1) problems.push(`[${name}] horizontal overflow of ${overflow}px on "${label}"`)
+    })
+    log(`ok   ${name}`)
+  } catch (e) {
+    problems.push(`[${name}] ${e.message.split('\n')[0]}`)
+    await page.screenshot({ path: `${outDir}/${name}-FAILED.png`, fullPage: true }).catch(() => {})
+  }
+  await context.close()
+}
+
+async function tour(page, shot) {
+  await page.goto(base)
+  await page.getByRole('heading', { level: 1 }).waitFor()
+  await page.getByText('Your move-in photos, provable').waitFor()
+  await shot('01-landing')
+
+  // 1-click demo, no login wall
+  await page.getByTestId('launch-demo').click()
+  await page.waitForURL('**/property/demo-unit-4b/baseline')
+  await page.getByTestId('share-status-label').waitFor()
+  const status = await page.getByTestId('share-status-label').innerText()
+  if (status !== 'Unacknowledged — Notice Sent & Logged (UTC)') throw new Error(`share status was "${status}"`)
+  if ((await page.getByTestId('fixture-card').count()) < 1) throw new Error('no fixture cards in the demo baseline')
+  await shot('02-baseline')
+
+  // Tier 2 badge on the bathroom photo
+  await page.getByRole('tab', { name: /Bathroom/ }).click()
+  await page.getByText('Retroactive / Self-Reported EXIF').first().waitFor()
+  await shot('03-baseline-bathroom-tier2')
+
+  // Tier 1 live capture with an uploaded photo (the TSA may or may not be reachable: both end states are valid)
+  await page.getByRole('button', { name: /Live capture \(Tier 1\)/ }).click()
+  await page.locator('#live-file').setInputFiles({ name: 'kitchen.png', mimeType: 'image/png', buffer: PNG_1PX })
+  await page.getByLabel('What is shown (fixture)').fill('Smoke test fixture')
+  await page.getByRole('button', { name: /Hash, timestamp and save/ }).click()
+  await page.getByTestId('capture-result').waitFor({ timeout: 30000 })
+  await shot('04-live-capture-result')
+  await page.getByRole('button', { name: 'Done' }).click()
+
+  // Tier 2 import with a PNG that has no EXIF: needs a manual date
+  await page.getByRole('button', { name: /I already moved in/ }).click()
+  await page.locator('#retro-files').setInputFiles({ name: 'camera-roll.png', mimeType: 'image/png', buffer: PNG_1PX })
+  await page.getByTestId('retro-draft').waitFor()
+  await page.getByText('No capture date in this file').waitFor()
+  const importBtn = page.getByRole('button', { name: /^Import 1 photo/ })
+  if (!(await importBtn.isDisabled())) throw new Error('import should be blocked until a date is entered')
+  await page.getByLabel(/No capture date in this file/).fill('2023-08-30')
+  await shot('05-retro-import')
+  await importBtn.click()
+  await page.getByTestId('import-result').waitFor()
+  await page.getByRole('button', { name: 'Done' }).click()
+
+  // Move-out: ghost overlay + slider
+  await page.getByRole('link', { name: /Move-Out/ }).first().click()
+  await page.waitForURL('**/move-out')
+  await page.getByRole('button', { name: /Compare/ }).first().click()
+  const slider = page.getByRole('slider', { name: /Compare Move-in and Move-out/ })
+  await slider.waitFor()
+  await slider.focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowRight')
+  const now = await slider.getAttribute('aria-valuenow')
+  if (now !== '62') throw new Error(`slider value after keys was ${now}, expected 62`)
+  await shot('06-moveout-compare')
+
+  await page.getByRole('button', { name: 'Retake' }).first().click()
+  await page.getByTestId('ghost-capture').waitFor()
+  const overlay = page.getByTestId('ghost-overlay')
+  const op0 = await overlay.evaluate((el) => getComputedStyle(el).opacity)
+  if (op0 !== '0.4') throw new Error(`default ghost opacity ${op0}`)
+  const thumb = page.getByRole('slider', { name: 'Ghost overlay opacity' })
+  await thumb.focus()
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowRight')
+  const max = await thumb.getAttribute('aria-valuenow')
+  if (max !== '85') throw new Error(`ghost opacity capped at ${max}, expected 85`)
+  await page.locator('[data-testid="ghost-file"]').setInputFiles({ name: 'moveout.png', mimeType: 'image/png', buffer: PNG_1PX })
+  await shot('07-ghost-overlay')
+  await page.getByRole('button', { name: 'Use this photo' }).click()
+  await page.getByTestId('pair-panel').waitFor({ timeout: 30000 })
+  await shot('08-moveout-pair')
+
+  // Audit
+  await page.getByRole('link', { name: /Audit/ }).first().click()
+  await page.waitForURL('**/audit')
+  await page.getByTestId('summary-bar').waitFor()
+  const t = async (id) => (await page.getByTestId(id).innerText()).replace(/\s/g, '')
+  const figures = { deposit: await t('stat-deposit'), claimed: await t('stat-claimed'), disputed: await t('stat-disputed'), refund: await t('stat-refund') }
+  const expected = { deposit: '₹1,20,000', claimed: '₹55,650', disputed: '₹44,100', refund: '₹1,08,450' }
+  if (JSON.stringify(figures) !== JSON.stringify(expected)) throw new Error(`audit figures ${JSON.stringify(figures)}`)
+  for (const label of ['Approved (Reduced)', 'Disputed: Pre-Existing Defect', 'Disputed: Normal Wear & Tear', 'Disputed: Missing Itemized Invoice', 'Approved']) {
+    await page.getByText(label, { exact: true }).first().waitFor()
+  }
+  await shot('09-audit')
+
+  // Add a claim and watch the totals move
+  await page.getByRole('button', { name: 'Add claim' }).click()
+  await page.getByLabel('What is the charge for?').fill('Smoke test repair')
+  await page.getByLabel('Amount claimed (₹)').fill('500')
+  await page.getByRole('button', { name: 'Add claim and audit' }).click()
+  await page.getByText('Smoke test repair').waitFor()
+  if ((await t('stat-claimed')) !== '₹56,150') throw new Error('claimed total did not update to ₹56,150')
+
+  // Itemization drawer for the painting claim
+  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request Itemization' }).click()
+  const message = await page.getByTestId('itemization-message').inputValue()
+  if (!message.includes('Repainting living room and bedroom (₹18,000)') || !message.includes('invoice')) throw new Error('itemization message missing painting claim')
+  await page.getByRole('button', { name: 'Copy message' }).click()
+  await page.getByText('Copied').first().waitFor()
+  const clip = await page.evaluate(() => navigator.clipboard.readText())
+  if (clip.replace(/\r\n/g, '\n') !== message.replace(/\r\n/g, '\n')) throw new Error('clipboard text differs from the message')
+  await shot('10-itemization')
+  await page.keyboard.press('Escape')
+
+  // Report
+  await page.getByTestId('open-report').click()
+  await page.waitForURL('**/report')
+  await page.getByTestId('report').waitFor()
+  if ((await t('r-final-refund')) !== '₹1,07,950') throw new Error(`refund ${await t('r-final-refund')}`)
+  await shot('11-report')
+  await page.emulateMedia({ media: 'print' })
+  const navHidden = await page.evaluate(() => [...document.querySelectorAll('nav')].every((n) => !n.checkVisibility()))
+  if (!navHidden) throw new Error('navigation is visible in print')
+  await page.pdf({ path: `${outDir}/report.pdf`, format: 'A4', printBackground: true })
+  await page.emulateMedia({ media: 'screen' })
+
+  // Purge
+  await page.getByRole('link', { name: /Audit/ }).first().click()
+  await page.getByRole('button', { name: 'Purge All Property Evidence' }).click()
+  const confirm = page.getByRole('button', { name: /Purge evidence/ })
+  if (!(await confirm.isDisabled())) throw new Error('purge should need the typed word')
+  await page.getByLabel(/Type PURGE/).fill('PURGE')
+  await confirm.click()
+  await page.getByTestId('purge-receipt').waitFor()
+  await shot('12-purged')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByText('0 photos held for this property').waitFor()
+
+  // Landlord share page (demo token)
+  await page.goto(`${base}/share/demo`)
+  await page.getByTestId('report').waitFor()
+  await shot('13-share')
+
+  // Leaving the demo discards edits
+  await page.goto(base)
+  await page.getByTestId('launch-demo').click()
+  await page.waitForURL('**/baseline')
+  await page.getByTestId('fixture-card').first().waitFor()
+  if ((await page.getByText('Smoke test fixture').count()) > 0) throw new Error('demo edits survived relaunch')
+}
+
+await run('phone', { width: 390, height: 844 }, tour)
+await run('desktop', { width: 1280, height: 800 }, tour)
+
+await run('public-routes', { width: 390, height: 844 }, async (page, shot) => {
+  await page.goto(`${base}/signin`)
+  await page.getByRole('heading', { name: /Sign in/ }).waitFor()
+  await shot('signin')
+  await page.goto(`${base}/properties`)
+  await page.waitForURL(/\/signin\?next=/)
+  await page.goto(`${base}/property/not-a-real-id/baseline`)
+  await page.waitForURL(/\/signin/)
+  await page.goto(`${base}/share/some-real-looking-token`)
+  await page.getByText('cannot be opened in the local build').waitFor()
+  await page.goto(`${base}/nope`)
+  await page.getByRole('heading', { name: 'Page not found' }).waitFor()
+})
+
+await browser.close()
+if (problems.length) {
+  console.error('\nPROBLEMS:\n' + [...new Set(problems)].map((p) => ` - ${p}`).join('\n'))
+  process.exit(1)
+}
+console.log('\nSMOKE OK: no console errors, no failed requests, no horizontal overflow')

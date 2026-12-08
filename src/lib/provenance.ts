@@ -48,3 +48,16 @@ export const PROVENANCE_EXPLANATIONS: Readonly<Record<Provenance, string>> = {
   retro_manual:
     'Imported after the fact with no capture date in the file. The date was entered by the tenant and is self-reported, not independently timestamped.',
 }
+
+/** Short text for badges. Seeded demo tokens are simulated, so they are never called "Verified". */
+export const PROVENANCE_BADGE_TEXT: Readonly<Record<Provenance, string>> = {
+  live_tsa: 'Verified SHA-256 + TSA',
+  live_chain: 'SHA-256 + hash chain',
+  retro_exif: PROVENANCE_LABELS.retro_exif,
+  retro_manual: PROVENANCE_LABELS.retro_manual,
+}
+
+export function badgeTextFor(provenance: Provenance, options: { simulated?: boolean } = {}): string {
+  if (provenance === 'live_tsa' && options.simulated) return 'SHA-256 + TSA (simulated)'
+  return PROVENANCE_BADGE_TEXT[provenance]
+}

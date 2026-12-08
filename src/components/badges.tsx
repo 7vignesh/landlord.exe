@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, History, Link2, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
+import { OUTCOME_LABELS, OUTCOME_TONES, type Outcome, type Tone } from '@/lib/audit'
+import { badgeTextFor, isRetroactive } from '@/lib/provenance'
+import type { EvidenceView } from '@/lib/repo'
+
+export type BadgeTone = Tone | 'slate'
+
+const TONE_CLASS: Record<BadgeTone, string> = {
+  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+  amber: 'border-amber-300 bg-amber-50 text-amber-900',
+  rose: 'border-rose-200 bg-rose-50 text-rose-800',
+  slate: 'border-slate-200 bg-slate-100 text-slate-700',
+}
+
+export function ToneBadge({ tone, children, className, title }: { tone: BadgeTone; children: ReactNode; className?: string; title?: string }) {
+  return (
+    <Badge variant="outline" title={title} className={cn('h-auto gap-1 whitespace-normal py-0.5 text-left leading-snug', TONE_CLASS[tone], className)}>
+      {children}
+    </Badge>
+  )
+}
+
+/** Tier 1 (emerald or slate) and Tier 2 (amber) never share a look. */
+export function ProvenanceBadge({ item, className }: { item: Pick<EvidenceView, 'provenance' | 'timestamp'>; className?: string }) {
+  const simulated = Boolean(item.timestamp?.simulated)
+  const text = badgeTextFor(item.provenance, { simulated })
+  if (isRetroactive(item.provenance)) {
+    return (
+      <ToneBadge tone="amber" className={className} title="Imported after the fact. The date is self-reported, not independently timestamped.">
+        <History aria-hidden /> {text}
+      </ToneBadge>
+    )
+  }
+  if (item.provenance === 'live_chain') {
+    return (
+      <ToneBadge tone="slate" className={className} title="Linked into this workspace's hash chain. Shows order, not an external time.">
+        <Link2 aria-hidden /> {text}
+      </ToneBadge>
+    )
+  }
+  return (
+    <ToneBadge tone={simulated ? 'slate' : 'emerald'} className={className} title={simulated ? 'Demo data: this timestamp token is simulated.' : 'Hash covered by an RFC 3161 token from a time authority.'}>
+      <ShieldCheck aria-hidden /> {text}
+    </ToneBadge>
+  )
+}
+
+export function OutcomeBadge({ outcome, className }: { outcome: Outcome; className?: string }) {
+  const tone = OUTCOME_TONES[outcome]
+  const Icon = tone === 'emerald' ? CheckCircle2 : tone === 'rose' ? ShieldAlert : AlertTriangle
+  return (
+    <ToneBadge tone={tone} className={className}>
+      <Icon aria-hidden /> {OUTCOME_LABELS[outcome]}
+    </ToneBadge>
+  )
+}
