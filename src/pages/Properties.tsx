@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { Building2, Loader2, Plus } from 'lucide-react'
 import { SiteHeader } from '@/components/SiteHeader'
@@ -19,28 +19,34 @@ export default function Properties() {
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
 
-  const load = useCallback(async () => {
-    try {
-      setItems(await listProperties())
-      setError(null)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load your properties')
-    }
-  }, [])
-
   useEffect(() => {
-    if (auth.status === 'signed_in') void load()
-  }, [auth.status, load])
+    if (auth.status !== 'signed_in') return
+    let active = true
+    listProperties().then(
+      (list) => {
+        if (active) {
+          setItems(list)
+          setError(null)
+        }
+      },
+      (e: unknown) => {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load your properties')
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [auth.status])
 
-  if (auth.status === 'loading') return <Shell><p className="flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" aria-hidden /> Checking sign-in…</p></Shell>
+  if (auth.status === 'loading') return <Shell><p className="flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Checking sign-in…</p></Shell>
   if (auth.status !== 'signed_in') return <Navigate to="/signin?next=/properties" replace />
 
   return (
     <Shell>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">My Properties</h1>
-          <p className="text-sm text-slate-600">Signed in as {auth.user?.email ?? auth.user?.name}</p>
+          <h1 className="text-2xl font-semibold text-ink">My Properties</h1>
+          <p className="text-sm text-ink-3">Signed in as {auth.user?.email ?? auth.user?.name}</p>
         </div>
         <Button type="button" onClick={() => setOpen(true)}><Plus aria-hidden /> Add property</Button>
       </div>
@@ -52,13 +58,13 @@ export default function Properties() {
         </Alert>
       )}
 
-      {items === null && !error && <p className="mt-6 flex items-center gap-2 text-sm text-slate-600"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading…</p>}
+      {items === null && !error && <p className="mt-6 flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading…</p>}
 
       {items?.length === 0 && (
-        <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <Building2 className="mx-auto size-8 text-slate-400" aria-hidden />
-          <p className="mt-2 font-medium text-slate-900">No properties yet</p>
-          <p className="text-sm text-slate-600">Add the place you rent, then record its condition room by room.</p>
+        <div className="mt-6 rounded-xl border border-dashed border-zinc-300 bg-sheet p-8 text-center">
+          <Building2 className="mx-auto size-8 text-zinc-400" aria-hidden />
+          <p className="mt-2 font-medium text-ink">No properties yet</p>
+          <p className="text-sm text-ink-3">Add the place you rent, then record its condition room by room.</p>
           <Link to={`/property/${DEMO_WORKSPACE_ID}/baseline`} className={buttonVariants({ variant: 'link' })}>Or look at the demo first</Link>
         </div>
       )}
@@ -66,10 +72,10 @@ export default function Properties() {
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {items?.map((p) => (
           <li key={p.id}>
-            <Link to={`/property/${p.id}/baseline`} className="block rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-emerald-300">
-              <h2 className="font-semibold text-slate-900">{p.name}</h2>
-              {p.addressLabel && <p className="text-sm text-slate-600">{p.addressLabel}</p>}
-              <p className="mt-2 text-sm text-slate-700">{formatDate(p.leaseStart)} to {formatDate(p.leaseEnd)} · deposit {formatMoney(p.depositCents)}</p>
+            <Link to={`/property/${p.id}/baseline`} className="block rounded-xl border border-hairline bg-sheet p-4 transition-colors hover:border-zinc-400">
+              <h2 className="font-semibold text-ink">{p.name}</h2>
+              {p.addressLabel && <p className="text-sm text-ink-3">{p.addressLabel}</p>}
+              <p className="mt-2 text-sm text-ink-2">{formatDate(p.leaseStart)} to {formatDate(p.leaseEnd)} · deposit {formatMoney(p.depositCents)}</p>
             </Link>
           </li>
         ))}
@@ -82,7 +88,7 @@ export default function Properties() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-paper">
       <SiteHeader />
       <main className="mx-auto w-full max-w-5xl px-4 py-8">{children}</main>
     </div>

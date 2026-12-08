@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
-import { DEMO, renderApp } from './render'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { DEMO, preloadPages, renderApp } from './render'
 
+beforeAll(preloadPages, 30_000)
 afterEach(cleanup)
 
 describe('landing page (no login wall)', () => {

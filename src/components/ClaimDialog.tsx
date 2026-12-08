@@ -98,7 +98,7 @@ export function ClaimDialog({ open, onOpenChange, claim }: { open: boolean; onOp
               <datalist id="known-defect-tags">{knownTags.map((t) => <option key={t} value={t} />)}</datalist>
             </div>
           </div>
-          <p className="-mt-2 text-xs text-slate-600">If this matches a defect you tagged at move-in (pick the room or the photo below), the charge is flagged as pre-existing.</p>
+          <p className="-mt-2 text-xs text-ink-3">If this matches a defect you tagged at move-in (pick the room or the photo below), the charge is flagged as pre-existing.</p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -132,7 +132,7 @@ export function ClaimDialog({ open, onOpenChange, claim }: { open: boolean; onOp
             <div className="grid gap-1.5">
               <Label htmlFor="claim-age">How old was it at move-in (months)?</Label>
               <Input id="claim-age" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} />
-              <p className="text-xs text-slate-600">0 if it was new. Older items have less value left to charge for.</p>
+              <p className="text-xs text-ink-3">0 if it was new. Older items have less value left to charge for.</p>
             </div>
           )}
 

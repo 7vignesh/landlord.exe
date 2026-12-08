@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Camera, History, ImagePlus } from 'lucide-react'
+import { ArrowRight, Camera, History, ImagePlus } from 'lucide-react'
 import { ToneBadge } from '@/components/badges'
 import { EvidenceCard } from '@/components/EvidenceCard'
 import { LiveCaptureDialog } from '@/components/LiveCaptureDialog'
@@ -17,36 +17,63 @@ export default function Baseline() {
   const [retro, setRetro] = useState(false)
   const baseline = ws.evidence.filter((e) => e.phase === 'move_in')
   const room = ws.rooms.find((r) => r.id === roomId) ?? ws.rooms[0]
+  const tier2 = baseline.filter((e) => e.provenance === 'retro_exif' || e.provenance === 'retro_manual').length
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="grid grid-cols-1 gap-6">
       <ShareStatusBar />
 
-      <section aria-labelledby="baseline-heading" className="grid grid-cols-1 gap-3">
+      <section aria-labelledby="baseline-heading" className="grid grid-cols-1 gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="baseline-heading" className="text-lg font-semibold text-slate-900">Move-in baseline</h2>
-            <p className="text-sm text-slate-600">{baseline.length} photo{baseline.length === 1 ? '' : 's'} across {ws.rooms.length} rooms. Add what you find, room by room.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={() => setLive(true)} disabled={!room}><Camera aria-hidden /> Live capture (Tier 1)</Button>
-            <Button type="button" variant="outline" onClick={() => setRetro(true)} disabled={!room}><History aria-hidden /> I already moved in (Tier 2)</Button>
+          <div className="min-w-0">
+            <p className="eyebrow">Step 01</p>
+            <h2 id="baseline-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Move-in baseline</h2>
+            <p className="mt-0.5 text-sm text-ink-3">
+              <span className="figure text-ink-2">{baseline.length}</span> photo{baseline.length === 1 ? '' : 's'} across <span className="figure text-ink-2">{ws.rooms.length}</span> rooms
+              {tier2 > 0 && <> · <span className="figure text-ink-2">{tier2}</span> self-reported</>}
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 text-xs" aria-label="Evidence labels">
-          <ToneBadge tone="emerald">{PROVENANCE_LABELS.live_tsa}</ToneBadge>
-          <ToneBadge tone="slate">{PROVENANCE_LABELS.live_chain}</ToneBadge>
-          <ToneBadge tone="amber">{PROVENANCE_LABELS.retro_exif}</ToneBadge>
+        {/* Two distinct upload paths. Tier 1 is the primary action; Tier 2 is the honest fallback. */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-sheet p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-obsidian text-paper"><Camera className="size-4" aria-hidden /></span>
+              <div className="min-w-0">
+                <p className="figure text-[11px] text-ink-3">Tier 1 · recommended</p>
+                <h3 className="text-sm font-semibold">Capture now, sealed on the spot</h3>
+                <p className="mt-0.5 text-xs text-ink-3">SHA-256 in your browser, then an RFC 3161 timestamp from an independent time authority.</p>
+              </div>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+              <ToneBadge tone="emerald">{PROVENANCE_LABELS.live_tsa}</ToneBadge>
+              <Button type="button" onClick={() => setLive(true)} disabled={!room}><Camera aria-hidden /> Live capture (Tier 1)</Button>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4">
+            <div className="flex items-start gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-amber-300 bg-sheet text-amber-900"><History className="size-4" aria-hidden /></span>
+              <div className="min-w-0">
+                <p className="figure text-[11px] text-amber-900">Tier 2 · retroactive</p>
+                <h3 className="text-sm font-semibold">Already moved in? Import your photos</h3>
+                <p className="mt-0.5 text-xs text-ink-3">Keeps each photo’s own EXIF date, always labelled as self-reported.</p>
+              </div>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
+              <ToneBadge tone="amber">{PROVENANCE_LABELS.retro_exif}</ToneBadge>
+              <Button type="button" variant="outline" onClick={() => setRetro(true)} disabled={!room}><History aria-hidden /> I already moved in (Tier 2)</Button>
+            </div>
+          </div>
         </div>
 
         <Tabs className="min-w-0" value={room?.id} onValueChange={(v) => setRoomId(String(v))}>
-          <TabsList className="h-auto w-full justify-start gap-1 overflow-x-auto p-1">
+          <TabsList variant="line" className="scroll-strip h-auto w-full justify-start gap-0 overflow-x-auto border-b border-hairline p-0">
             {ws.rooms.map((r) => {
               const count = baseline.filter((e) => e.roomId === r.id).length
               return (
-                <TabsTrigger key={r.id} value={r.id} className="h-9 min-w-fit flex-none px-3">
-                  {r.name} <span className="ml-1 rounded-full bg-slate-200 px-1.5 text-xs text-slate-800">{count}</span>
+                <TabsTrigger key={r.id} value={r.id} className="h-11 min-w-fit flex-none rounded-none px-3.5 text-ink-3 data-active:text-ink group-data-[variant=line]/tabs-list:data-active:after:bg-signal">
+                  {r.name} <span className="figure ml-1.5 rounded-md border border-hairline bg-sheet px-1.5 text-[11px] text-ink-2">{count}</span>
                 </TabsTrigger>
               )
             })}
@@ -55,18 +82,19 @@ export default function Baseline() {
           {ws.rooms.map((r) => {
             const items = baseline.filter((e) => e.roomId === r.id)
             return (
-              <TabsContent key={r.id} value={r.id} className="mt-3 min-w-0">
+              <TabsContent key={r.id} value={r.id} className="mt-4 min-w-0">
                 <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {items.map((item) => (
                     <li key={item.id} className="min-w-0"><EvidenceCard item={item} /></li>
                   ))}
-                  <li>
+                  <li className="min-w-0">
                     <button
                       type="button"
                       onClick={() => setLive(true)}
-                      className="flex h-full min-h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 text-sm font-medium text-slate-700 hover:border-emerald-400"
+                      className="group flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-paper p-4 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:border-ink hover:bg-sheet hover:text-ink"
                     >
-                      <ImagePlus className="size-6" aria-hidden /> Add a fixture photo to {r.name}
+                      <ImagePlus className="size-5" aria-hidden /> Add a fixture photo to {r.name}
+                      <span className="flex items-center gap-1 text-xs font-medium text-ink-3">Tier 1 live capture <ArrowRight className="size-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden /></span>
                     </button>
                   </li>
                 </ul>

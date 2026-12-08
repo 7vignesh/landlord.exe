@@ -1,13 +1,37 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+
+/* Self-hosted fonts: no third-party font requests, so visitors' IPs are not sent to a font CDN. */
+@import "@fontsource/plus-jakarta-sans/latin-500.css";
+@import "@fontsource/plus-jakarta-sans/latin-600.css";
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Warm Editorial Fintech + Cryptographic Ledger. See .kiro/steering/DESIGN.md.
+ * Paper #FAFAFA, sheet #FFFFFF, ink #0E0E0E, hairline #E4E4E7, obsidian #18181B, signal #F04E23.
+ */
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --color-paper: #FAFAFA;
+    --color-sheet: #FFFFFF;
+    --color-ink: #0E0E0E;
+    --color-ink-2: #3F3F46;
+    --color-ink-3: #52525B;
+    --color-hairline: #E4E4E7;
+    --color-obsidian: #18181B;
+    --color-signal: #F04E23;
+
+    --default-transition-duration: 150ms;
+    --default-transition-timing-function: ease;
+
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,90 +73,109 @@
 }
 
 :root {
-    /* "Financial ledger": white cards on slate-50, slate-200 rules, emerald as the action colour. */
-    --background: oklch(0.984 0.003 247.858);          /* slate-50 */
-    --foreground: oklch(0.208 0.042 265.755);          /* slate-900 */
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.208 0.042 265.755);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.208 0.042 265.755);
-    --primary: oklch(0.508 0.118 165.612);             /* emerald-700 */
-    --primary-foreground: oklch(0.979 0.021 166.113);
-    --secondary: oklch(0.968 0.007 247.896);           /* slate-100 */
-    --secondary-foreground: oklch(0.279 0.041 260.031);
-    --muted: oklch(0.968 0.007 247.896);
-    --muted-foreground: oklch(0.446 0.043 257.281);    /* slate-600: 7:1 on white */
-    --accent: oklch(0.968 0.007 247.896);
-    --accent-foreground: oklch(0.208 0.042 265.755);
-    --destructive: oklch(0.514 0.222 16.935);          /* rose-700 */
-    --border: oklch(0.929 0.013 255.508);              /* slate-200 */
-    --input: oklch(0.929 0.013 255.508);
-    --ring: oklch(0.596 0.145 163.225);                /* emerald-600 */
-    --chart-1: oklch(0.696 0.17 162.48);
-    --chart-2: oklch(0.769 0.188 70.08);
-    --chart-3: oklch(0.645 0.246 16.439);
-    --chart-4: oklch(0.554 0.046 257.417);
-    --chart-5: oklch(0.279 0.041 260.031);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.984 0.003 247.858);
-    --sidebar-foreground: oklch(0.208 0.042 265.755);
-    --sidebar-primary: oklch(0.508 0.118 165.612);
-    --sidebar-primary-foreground: oklch(0.979 0.021 166.113);
-    --sidebar-accent: oklch(0.968 0.007 247.896);
-    --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-    --sidebar-border: oklch(0.929 0.013 255.508);
-    --sidebar-ring: oklch(0.596 0.145 163.225);
-}
-.dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: #FAFAFA;
+    --foreground: #0E0E0E;
+    --card: #FFFFFF;
+    --card-foreground: #0E0E0E;
+    --popover: #FFFFFF;
+    --popover-foreground: #0E0E0E;
+    --primary: #18181B;
+    --primary-foreground: #FAFAFA;
+    --secondary: #F4F4F5;
+    --secondary-foreground: #18181B;
+    --muted: #F4F4F5;
+    --muted-foreground: #52525B;
+    --accent: #F4F4F5;
+    --accent-foreground: #18181B;
+    --destructive: #BE123C;
+    --border: #E4E4E7;
+    --input: #E4E4E7;
+    --ring: #71717A;
+    --chart-1: #059669;
+    --chart-2: #D97706;
+    --chart-3: #E11D48;
+    --chart-4: #52525B;
+    --chart-5: #18181B;
+    --radius: 0.5rem;
+    --sidebar: #FAFAFA;
+    --sidebar-foreground: #0E0E0E;
+    --sidebar-primary: #18181B;
+    --sidebar-primary-foreground: #FAFAFA;
+    --sidebar-accent: #F4F4F5;
+    --sidebar-accent-foreground: #18181B;
+    --sidebar-border: #E4E4E7;
+    --sidebar-ring: #71717A;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
-  body {
-    @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-weight: 500;
+    font-feature-settings: 'ss01' on;
+  }
+  h1, h2, h3, h4 {
+    @apply text-ink;
+    letter-spacing: -0.015em;
+  }
+  /* Every number and hash lines up in columns. */
+  .font-mono, code, kbd, samp, pre.font-mono, output {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: 'zero' on;
+  }
 }
-/* Ledger numerals line up in columns. */
-.tabular { font-variant-numeric: tabular-nums; }
+
+@layer components {
+  /* Ledger figures: money, hashes, UTC times, EXIF dates. */
+  .figure {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    letter-spacing: -0.01em;
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* Small uppercase label above a figure. */
+  .eyebrow {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+
+  /* An elevated sheet on paper: hairline, no shadow. */
+  .surface {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-hairline);
+    border-radius: var(--radius-xl);
+  }
+
+  /* Hide the scrollbar on horizontal strips while keeping them scrollable. */
+  .scroll-strip {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .scroll-strip::-webkit-scrollbar { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
 
 @media print {
-  @page { margin: 14mm; }
+  @page { size: A4; margin: 14mm; }
   html, body { background: #fff !important; }
   .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
 }

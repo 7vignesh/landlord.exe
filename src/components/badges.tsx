@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, History, Link2, ShieldAlert, ShieldCheck } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { OUTCOME_LABELS, OUTCOME_TONES, type Outcome, type Tone } from '@/lib/audit'
 import { badgeTextFor, isRetroactive } from '@/lib/provenance'
@@ -12,18 +11,27 @@ const TONE_CLASS: Record<BadgeTone, string> = {
   emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   amber: 'border-amber-300 bg-amber-50 text-amber-900',
   rose: 'border-rose-200 bg-rose-50 text-rose-800',
-  slate: 'border-slate-200 bg-slate-100 text-slate-700',
+  slate: 'border-hairline bg-zinc-50 text-ink-2',
 }
 
+/** A status pill. Colour carries meaning only: emerald stands, amber needs attention, rose disputed, zinc neutral. */
 export function ToneBadge({ tone, children, className, title }: { tone: BadgeTone; children: ReactNode; className?: string; title?: string }) {
   return (
-    <Badge variant="outline" title={title} className={cn('h-auto gap-1 whitespace-normal py-0.5 text-left leading-snug', TONE_CLASS[tone], className)}>
+    <span
+      title={title}
+      className={cn(
+        'inline-flex w-fit max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs leading-snug font-semibold whitespace-normal',
+        '[&>svg]:size-3 [&>svg]:shrink-0',
+        TONE_CLASS[tone],
+        className,
+      )}
+    >
       {children}
-    </Badge>
+    </span>
   )
 }
 
-/** Tier 1 (emerald or slate) and Tier 2 (amber) never share a look. */
+/** Tier 1 (emerald or neutral) and Tier 2 (amber) never share a look. */
 export function ProvenanceBadge({ item, className }: { item: Pick<EvidenceView, 'provenance' | 'timestamp'>; className?: string }) {
   const simulated = Boolean(item.timestamp?.simulated)
   const text = badgeTextFor(item.provenance, { simulated })

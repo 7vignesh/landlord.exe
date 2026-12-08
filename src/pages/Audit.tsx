@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { FileQuestion, FileText, Plus, TriangleAlert } from 'lucide-react'
+import { ArrowRight, FileQuestion, FileText, Plus, TriangleAlert } from 'lucide-react'
 import { ClaimCard } from '@/components/ClaimCard'
 import { ClaimDialog } from '@/components/ClaimDialog'
 import { ItemizationDialog } from '@/components/ItemizationDialog'
@@ -21,8 +21,9 @@ export default function Audit() {
 
   const pending = result?.claims.filter((c) => c.outcome === 'disputed_unitemized') ?? []
 
+  // A flex column (not a grid) so the ledger strip can stay sticky while the claims scroll under it.
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div className="flex min-w-0 flex-col gap-5">
       {result && <SummaryBar totals={result.totals} />}
       {error && (
         <Alert variant="destructive" role="alert">
@@ -32,16 +33,17 @@ export default function Audit() {
         </Alert>
       )}
 
-      <section aria-labelledby="claims-heading" className="grid grid-cols-1 gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 id="claims-heading" className="text-lg font-semibold text-slate-900">Landlord deduction claims</h2>
-            <p className="text-sm text-slate-600">Fixed rules over your evidence: the same input always gives the same answer.</p>
+      <section aria-labelledby="claims-heading" className="grid grid-cols-1 gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="eyebrow">Step 03</p>
+            <h2 id="claims-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Deduction audit</h2>
+            <p className="mt-0.5 text-sm text-ink-3">Fixed rules over your evidence: the same input always gives the same answer.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {pending.length > 0 && (
               <Button type="button" variant="outline" onClick={() => setItemize(pending.map((c) => c.claimId))}>
-                <FileQuestion aria-hidden /> Request itemization ({pending.length})
+                <FileQuestion aria-hidden /> Request itemization <span className="figure rounded-md bg-amber-100 px-1.5 text-[11px] text-amber-900">{pending.length}</span>
               </Button>
             )}
             <Button type="button" onClick={() => setEditing('new')}><Plus aria-hidden /> Add claim</Button>
@@ -49,12 +51,12 @@ export default function Audit() {
         </div>
 
         {result && result.claims.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-700">
+          <div className="rounded-xl border border-dashed border-zinc-300 bg-sheet p-6 text-center text-sm text-ink-2">
             No claims yet. Add each deduction your landlord listed to see what you actually owe.
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3">
           {result?.claims.map((r) => {
             const claim = ws.claims.find((c) => c.id === r.claimId)
             if (!claim) return null
@@ -74,12 +76,15 @@ export default function Audit() {
         </div>
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-        <div>
-          <h2 className="text-base font-semibold text-emerald-950">Polite settlement packet</h2>
-          <p className="text-sm text-emerald-950/80">Photos, proof IDs, line-by-line verdicts and the final refund in one printable report.</p>
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-obsidian p-5 text-paper">
+        <div className="min-w-0">
+          <p className="figure text-xs text-zinc-400">Step 04</p>
+          <h2 className="text-base font-semibold text-paper">Polite settlement packet</h2>
+          <p className="mt-0.5 text-sm text-zinc-300">Photos, proof IDs, line-by-line verdicts and the final refund in one printable A4 report.</p>
         </div>
-        <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-10')} data-testid="open-report"><FileText aria-hidden /> Open settlement report</Link>
+        <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-paper text-ink hover:bg-sheet')} data-testid="open-report">
+          <FileText aria-hidden /> Open settlement report <ArrowRight aria-hidden />
+        </Link>
       </section>
 
       <PrivacyCard />

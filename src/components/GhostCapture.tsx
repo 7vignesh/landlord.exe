@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, Columns2, ImagePlus, Layers, RotateCcw, Video } from 'lucide-react'
+import { AlignmentGuides, PhotoStage, StagePill } from '@/components/PhotoStage'
 import { Button } from '@/components/ui/button'
 import { Slider } from '@/components/ui/slider'
-import { cn } from '@/lib/utils'
+import { useObjectUrl } from '@/hooks/useObjectUrl'
 
 export const GHOST_MIN = 0
 export const GHOST_MAX = 85
@@ -26,7 +27,7 @@ export function GhostCapture({
   const [opacity, setOpacity] = useState(GHOST_DEFAULT)
   const [layout, setLayout] = useState<'overlay' | 'side'>('overlay')
   const [photo, setPhoto] = useState<Blob | null>(null)
-  const [previewUrl, setPreviewUrl] = useState('')
+  const [previewUrl, setPreviewBlob] = useObjectUrl()
   const [cameraOn, setCameraOn] = useState(false)
   const [cameraError, setCameraError] = useState<string | null>(null)
   const video = useRef<HTMLVideoElement>(null)
@@ -41,15 +42,9 @@ export function GhostCapture({
 
   useEffect(() => stopCamera, [stopCamera])
 
-  useEffect(() => {
-    if (!photo) return setPreviewUrl('')
-    const url = URL.createObjectURL(photo)
-    setPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [photo])
-
   function choose(next: Blob | null) {
     setPhoto(next)
+    setPreviewBlob(next)
     onChange(next)
   }
 
@@ -92,18 +87,51 @@ export function GhostCapture({
   }
 
   const showOverlay = layout === 'overlay'
+  const live = cameraOn ? (
+    <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" aria-label="Live camera preview" />
+  ) : previewUrl ? (
+    <img src={previewUrl} alt="Your move-out photo" className="absolute inset-0 size-full object-cover" />
+  ) : null
+
   return (
-    <div className="grid gap-3" data-testid="ghost-capture">
-      <div className={cn('relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900', showOverlay ? 'aspect-[4/3]' : '')}>
+    <div className="grid grid-cols-1 gap-3" data-testid="ghost-capture">
+      <PhotoStage
+        controls={
+          <StagePill
+            label="Capture layout"
+            value={layout}
+            onChange={setLayout}
+            options={[
+              { value: 'overlay', label: 'Overlay', icon: <Layers aria-hidden /> },
+              { value: 'side', label: 'Side by side', icon: <Columns2 aria-hidden /> },
+            ]}
+          />
+        }
+        footer={
+          <div className="grid gap-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-zinc-200">Ghost opacity</span>
+              <output className="figure text-zinc-300">{opacity}%</output>
+            </div>
+            <Slider
+              tone="dark"
+              aria-label="Ghost overlay opacity"
+              min={GHOST_MIN}
+              max={GHOST_MAX}
+              step={1}
+              value={[opacity]}
+              disabled={!showOverlay}
+              onValueChange={(v) => setOpacity(Array.isArray(v) ? v[0] : (v as number))}
+            />
+            <p className="text-[11px] text-zinc-400">Raise it to see the old photo, lower it to judge the live view. Line up edges and corners on the guides.</p>
+          </div>
+        }
+      >
         {showOverlay ? (
-          <>
-            {cameraOn ? (
-              <video ref={video} playsInline muted className="absolute inset-0 size-full object-cover" aria-label="Live camera preview" />
-            ) : previewUrl ? (
-              <img src={previewUrl} alt="Your move-out photo" className="absolute inset-0 size-full object-cover" />
-            ) : (
-              <div className="absolute inset-0 grid place-items-center bg-slate-200 p-4 text-center text-sm text-slate-700">
-                Open the camera or choose a photo. The move-in photo will float over it.
+          <div className="relative aspect-[4/3] bg-zinc-800">
+            {live ?? (
+              <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-zinc-300">
+                Open the camera or upload a photo. The move-in photo will float over it.
               </div>
             )}
             <img
@@ -111,82 +139,53 @@ export function GhostCapture({
               alt={baselineAlt}
               aria-hidden
               data-testid="ghost-overlay"
-              className="pointer-events-none absolute inset-0 size-full object-cover"
+              className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-150"
               style={{ opacity: opacity / 100 }}
             />
-            <span className="pointer-events-none absolute top-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 text-xs font-medium text-white">Ghost: move-in at {opacity}%</span>
-          </>
+            <AlignmentGuides />
+            <span className="figure pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] text-paper">Ghost: move-in at {opacity}%</span>
+          </div>
         ) : (
-          <div className="grid grid-cols-2 gap-px bg-slate-900">
-            <figure className="relative aspect-[4/3]">
+          <div className="grid grid-cols-2 gap-1 bg-obsidian">
+            <figure className="relative aspect-[4/3] bg-zinc-800">
               <img src={baselineUrl} alt={baselineAlt} className="size-full object-cover" />
-              <figcaption className="absolute top-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 text-xs text-white">Move-in</figcaption>
+              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold text-paper">Move-in</figcaption>
             </figure>
-            <figure className="relative aspect-[4/3] bg-slate-200">
-              {cameraOn ? (
-                <video ref={video} playsInline muted className="size-full object-cover" aria-label="Live camera preview" />
-              ) : previewUrl ? (
-                <img src={previewUrl} alt="Your move-out photo" className="size-full object-cover" />
-              ) : (
-                <div className="grid size-full place-items-center p-2 text-center text-xs text-slate-700">No move-out photo yet</div>
-              )}
-              <figcaption className="absolute top-2 left-2 rounded bg-slate-900/80 px-2 py-0.5 text-xs text-white">Move-out</figcaption>
+            <figure className="relative aspect-[4/3] bg-zinc-800">
+              {live ?? <div className="grid size-full place-items-center p-2 text-center text-xs text-zinc-300">No move-out photo yet</div>}
+              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold text-paper">Move-out</figcaption>
             </figure>
           </div>
         )}
+      </PhotoStage>
+
+      <div className="flex flex-wrap gap-2">
+        {cameraOn ? (
+          <Button type="button" onClick={takePhoto}><Camera aria-hidden /> Take photo</Button>
+        ) : (
+          <Button type="button" variant="outline" onClick={() => void startCamera()}><Video aria-hidden /> Open camera</Button>
+        )}
+        <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}><ImagePlus aria-hidden /> Upload photo</Button>
+        {photo && <Button type="button" variant="ghost" onClick={() => choose(null)}><RotateCcw aria-hidden /> Retake</Button>}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/heic"
+          capture="environment"
+          className="sr-only"
+          aria-label="Upload move-out photo"
+          data-testid="ghost-file"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) {
+              stopCamera()
+              choose(f)
+            }
+            e.target.value = ''
+          }}
+        />
       </div>
-
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3">
-        <div className="grid gap-2">
-          <div className="flex items-center justify-between text-sm">
-            <label className="font-medium text-slate-900" id="ghost-opacity-label">Ghost opacity</label>
-            <output className="tabular text-slate-700" aria-live="off">{opacity}%</output>
-          </div>
-          <Slider
-            aria-label="Ghost overlay opacity"
-            min={GHOST_MIN}
-            max={GHOST_MAX}
-            step={1}
-            value={[opacity]}
-            disabled={!showOverlay}
-            onValueChange={(v) => setOpacity(Array.isArray(v) ? v[0] : (v as number))}
-          />
-          <p className="text-xs text-slate-600">Raise it to see the old photo clearly, lower it to judge your live view. Line up edges and corners.</p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant={showOverlay ? 'default' : 'outline'} onClick={() => setLayout('overlay')} aria-pressed={showOverlay}><Layers aria-hidden /> Overlay</Button>
-          <Button type="button" size="sm" variant={!showOverlay ? 'default' : 'outline'} onClick={() => setLayout('side')} aria-pressed={!showOverlay}><Columns2 aria-hidden /> Side by side</Button>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {cameraOn ? (
-            <Button type="button" onClick={takePhoto}><Camera aria-hidden /> Take photo</Button>
-          ) : (
-            <Button type="button" variant="outline" onClick={() => void startCamera()}><Video aria-hidden /> Open camera</Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => fileInput.current?.click()}><ImagePlus aria-hidden /> Upload photo</Button>
-          {photo && <Button type="button" variant="ghost" onClick={() => choose(null)}><RotateCcw aria-hidden /> Retake</Button>}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/heic"
-            capture="environment"
-            className="sr-only"
-            aria-label="Upload move-out photo"
-            data-testid="ghost-file"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) {
-                stopCamera()
-                choose(f)
-              }
-              e.target.value = ''
-            }}
-          />
-        </div>
-        {cameraError && <p role="alert" className="text-sm text-amber-900">{cameraError}</p>}
-      </div>
+      {cameraError && <p role="alert" className="text-sm text-amber-900">{cameraError}</p>}
     </div>
   )
 }

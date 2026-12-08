@@ -17,7 +17,7 @@ const Share = lazy(() => import('@/pages/Share'))
 
 function Loading() {
   return (
-    <div className="flex min-h-[40dvh] items-center justify-center gap-2 text-sm text-slate-600">
+    <div className="flex min-h-[40dvh] items-center justify-center gap-2 text-sm text-ink-3">
       <Loader2 className="size-4 animate-spin" aria-hidden /> Loading…
     </div>
   )
@@ -25,11 +25,11 @@ function Loading() {
 
 function NotFound() {
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-paper">
       <SiteHeader />
       <main className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="text-2xl font-semibold text-slate-900">Page not found</h1>
-        <p className="mt-2 text-sm text-slate-600">That address does not exist.</p>
+        <h1 className="text-2xl font-semibold text-ink">Page not found</h1>
+        <p className="mt-2 text-sm text-ink-3">That address does not exist.</p>
         <Link to="/" className={buttonVariants({ className: 'mt-4' })}>Back to the home page</Link>
       </main>
     </div>

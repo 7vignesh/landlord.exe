@@ -1,122 +1,169 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, Calculator, Camera, Layers, Play } from 'lucide-react'
+import { BrandMark } from '@/components/BrandMark'
 import { PrivacyBanner } from '@/components/PrivacyBanner'
 import { SiteHeader } from '@/components/SiteHeader'
-import { ToneBadge } from '@/components/badges'
+import { ProvenanceBadge, ToneBadge } from '@/components/badges'
 import { buttonVariants } from '@/components/ui/button'
-import { APP_NAME, APP_TAGLINE } from '@/lib/brand'
-import { DEMO_WORKSPACE_ID } from '@/lib/demo/seed'
-import { resetDemo } from '@/lib/repo'
+import { runAudit } from '@/lib/audit'
+import { APP_DESCRIPTOR, APP_NAME, APP_TAGLINE } from '@/lib/brand'
+import { DEMO_WORKSPACE_ID, demoAuditInput, getDemoWorkspace } from '@/lib/demo/seed'
+import { formatDate, formatMoney } from '@/lib/format'
 import { PROVENANCE_LABELS } from '@/lib/provenance'
+import { resetDemo } from '@/lib/repo'
 import { cn } from '@/lib/utils'
+
+// The preview card is computed by the real audit engine from the demo seed, so it can never drift from the demo.
+const DEMO = getDemoWorkspace()
+const DEMO_AUDIT = runAudit(demoAuditInput(DEMO))
+const DEMO_PHOTOS = DEMO.evidence.length
 
 const STEPS = [
   {
+    n: '01',
     icon: Camera,
-    title: 'Prove how it looked',
-    body: 'Photograph each room at move-in. Every photo is hashed (SHA-256) in your browser and stamped with an RFC 3161 timestamp. Already moved in? Import your camera-roll photos and keep their EXIF dates, honestly labelled as self-reported.',
+    title: 'Seal Move-In Baseline',
+    body: 'Photograph each room. Every photo is hashed (SHA-256) in your browser and stamped with an RFC 3161 timestamp. Already moved in? Import camera-roll photos, honestly labelled as self-reported.',
   },
   {
+    n: '02',
     icon: Layers,
-    title: 'Match the angle at move-out',
-    body: 'Your move-in photo floats over the camera as a ghost overlay, so the move-out shot lines up exactly. Then drag the before/after slider.',
+    title: 'Align Move-Out Diff',
+    body: 'Your move-in photo floats over the camera as a ghost, so the move-out shot matches the angle. Then compare with the before/after slider.',
   },
   {
+    n: '03',
     icon: Calculator,
-    title: 'Audit every deduction',
-    body: 'Enter what your landlord claims. Pre-existing damage, wear and tear, and missing invoices are flagged by fixed rules, not guesswork. Export a polite settlement packet.',
+    title: 'Audit & Export Packet',
+    body: 'Enter what the landlord claims. Pre-existing damage, wear and tear, and missing invoices are flagged by fixed rules. Export a polite settlement packet.',
   },
 ] as const
+
+function ReconciliationPreview() {
+  const t = DEMO_AUDIT.totals
+  const rows = [
+    { label: 'Deposit held', value: formatMoney(t.depositCents), tone: 'text-ink' },
+    { label: 'Deductions claimed', value: formatMoney(t.claimedCents), tone: 'text-ink-2' },
+    { label: 'Disputed deductions caught', value: `−${formatMoney(t.disputedCents)}`, tone: 'text-rose-700' },
+  ]
+  const seededBadges = [DEMO.evidence.find((e) => e.provenance === 'live_tsa'), DEMO.evidence.find((e) => e.provenance === 'live_chain'), DEMO.evidence.find((e) => e.provenance === 'retro_exif')].filter(
+    (e): e is NonNullable<typeof e> => Boolean(e),
+  )
+  return (
+    <figure className="surface min-w-0 overflow-hidden" aria-label="Unit 4B deposit reconciliation preview" data-testid="hero-preview">
+      <div className="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+        <div className="min-w-0">
+          <p className="eyebrow">Live preview · Unit 4B</p>
+          <p className="mt-0.5 text-sm font-semibold text-ink">Deposit reconciliation</p>
+          <p className="figure mt-0.5 text-xs text-ink-3">{formatDate(DEMO.lease.startISO)} → {formatDate(DEMO.lease.endISO)} · {DEMO_AUDIT.tenancyMonths} mo</p>
+        </div>
+        <ToneBadge tone="emerald">Audit engine v{DEMO_AUDIT.engineVersion}</ToneBadge>
+      </div>
+
+      <dl className="divide-y divide-hairline px-5">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-3 py-2.5">
+            <dt className="text-sm text-ink-3">{r.label}</dt>
+            <dd className={cn('figure text-sm font-medium sm:text-base', r.tone)}>{r.value}</dd>
+          </div>
+        ))}
+        <div className="flex items-baseline justify-between gap-3 py-3.5">
+          <dt className="text-sm font-semibold text-ink">Net refundable</dt>
+          <dd className="figure text-2xl font-medium tracking-[-0.02em] text-emerald-700 sm:text-[28px]">{formatMoney(t.refundDueCents)}</dd>
+        </div>
+      </dl>
+
+      <figcaption className="border-t border-hairline bg-paper px-5 py-3.5">
+        <p className="text-xs font-semibold text-ink-2">{DEMO_PHOTOS} photos sealed with SHA-256 · {DEMO_AUDIT.claims.length} claims audited</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {seededBadges.map((e) => (
+            <ProvenanceBadge key={e.id} item={{ provenance: e.provenance, timestamp: e.simulatedTimestamp ? { ...e.simulatedTimestamp } : undefined }} />
+          ))}
+        </div>
+      </figcaption>
+    </figure>
+  )
+}
 
 export default function Landing() {
   const navigate = useNavigate()
   return (
-    <div className="min-h-dvh bg-slate-50">
+    <div className="min-h-dvh bg-paper">
       <SiteHeader />
       <main>
-        <section className="border-b border-slate-200 bg-white">
-          <div className="mx-auto grid w-full max-w-5xl gap-8 px-4 py-10 md:grid-cols-[1.2fr_1fr] md:items-center md:py-16">
-            <div>
-              <p className="mb-3 text-sm font-medium text-emerald-800">{APP_NAME} · rental deposit protection</p>
-              <h1 className="text-3xl font-bold tracking-tight text-balance text-slate-900 sm:text-4xl">{APP_TAGLINE}</h1>
-              <p className="mt-4 max-w-xl text-base text-slate-600">
-                Landlords often keep part of a deposit for damage that was already there, normal wear, or work they never itemized. Bring dated evidence and a calm, factual calculation to the conversation.
+        <section className="border-b border-hairline">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-12 sm:px-6 md:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14">
+            <div className="min-w-0">
+              <p className="eyebrow flex items-center gap-2"><span className="inline-block size-1.5 rounded-full bg-signal" aria-hidden /> {APP_NAME} · {APP_DESCRIPTOR}</p>
+              <h1 className="mt-4 text-[2.15rem] leading-[1.08] font-bold tracking-[-0.025em] text-balance sm:text-5xl lg:text-[3.4rem]">{APP_TAGLINE}</h1>
+              <p className="mt-5 max-w-xl text-base text-ink-2 sm:text-lg">
+                Landlords often keep part of a deposit for damage that was already there, normal wear, or work they never itemized. Bring sealed evidence and a calm, line-by-line calculation to the conversation.
               </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link
                   to={`/property/${DEMO_WORKSPACE_ID}/baseline`}
                   onClick={() => resetDemo()}
-                  className={cn(buttonVariants({ size: 'lg' }), 'h-11 px-5 text-base')}
+                  className={cn(buttonVariants({ size: 'lg' }), 'h-12 px-5 text-[15px]')}
                   data-testid="launch-demo"
                 >
                   <Play aria-hidden /> Launch Live Move-Out Demo (Unit 4B)
                 </Link>
-                <button
-                  type="button"
-                  onClick={() => navigate('/properties')}
-                  className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-11 px-5 text-base')}
-                >
+                <button type="button" onClick={() => navigate('/properties')} className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'h-12 px-5 text-[15px]')}>
                   Sign In / My Properties <ArrowRight aria-hidden />
                 </button>
               </div>
-              <p className="mt-3 text-sm text-slate-600">No account needed for the demo. Sample data, nothing is uploaded.</p>
+              <p className="mt-3 text-sm text-ink-3">No account needed for the demo. Sample data; nothing is uploaded.</p>
             </div>
-
-            <figure className="rounded-2xl border border-slate-200 bg-slate-50 p-3" aria-label="Before and after example">
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <img src="/demo/kitchen-move-in.svg" alt="Kitchen countertop at move-in with a burn mark" className="aspect-[4/3] w-full rounded-lg border border-slate-200 object-cover" />
-                  <figcaption className="mt-1 text-xs font-medium text-slate-700">Move-in, 01 Sep 2023</figcaption>
-                </div>
-                <div>
-                  <img src="/demo/kitchen-move-out.svg" alt="The same countertop at move-out with the same burn mark" className="aspect-[4/3] w-full rounded-lg border border-slate-200 object-cover" />
-                  <figcaption className="mt-1 text-xs font-medium text-slate-700">Move-out, 01 Sep 2025</figcaption>
-                </div>
-              </div>
-              <p className="mt-3 text-sm text-slate-700">
-                Landlord claims <strong>₹5,400</strong> for the burn mark. The move-in photo shows it was already there.
-              </p>
-              <ToneBadge tone="rose" className="mt-2">Disputed: Pre-Existing Defect</ToneBadge>
-            </figure>
+            <ReconciliationPreview />
           </div>
         </section>
 
-        <div className="mx-auto w-full max-w-5xl space-y-8 px-4 py-10">
-          <section aria-labelledby="how-heading">
-            <h2 id="how-heading" className="text-xl font-semibold text-slate-900">How it works</h2>
-            <ol className="mt-4 grid gap-4 md:grid-cols-3">
-              {STEPS.map(({ icon: Icon, title, body }, i) => (
-                <li key={title} className="rounded-xl border border-slate-200 bg-white p-4">
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-7 place-items-center rounded-full bg-slate-900 text-xs font-semibold text-white">{i + 1}</span>
-                    <Icon className="size-4 text-emerald-800" aria-hidden />
-                    <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-                  </div>
-                  <p className="mt-2 text-sm text-slate-600">{body}</p>
+        <section aria-labelledby="workflow-heading" className="border-b border-hairline bg-sheet">
+          <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+            <p className="eyebrow">Workflow</p>
+            <h2 id="workflow-heading" className="mt-1 text-2xl font-bold tracking-[-0.02em]">Three steps, one sealed record</h2>
+            <ol className="mt-6 grid grid-cols-1 overflow-hidden rounded-2xl border border-hairline md:grid-cols-3">
+              {STEPS.map(({ n, icon: Icon, title, body }, i) => (
+                <li key={n} className={cn('relative min-w-0 bg-sheet p-5 sm:p-6', i > 0 && 'border-t border-hairline md:border-t-0 md:border-l')}>
+                  <span className="grid size-9 place-items-center rounded-lg border border-hairline bg-paper text-ink">
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <h3 className="mt-4 text-base font-semibold">
+                    <span className="figure text-signal">{n}.</span> {title}
+                  </h3>
+                  <p className="mt-1.5 text-sm text-ink-3">{body}</p>
+                  {i < STEPS.length - 1 && <ArrowRight className="absolute top-1/2 -right-2.5 z-10 hidden size-5 -translate-y-1/2 rounded-full border border-hairline bg-sheet p-0.5 text-ink-3 md:block" aria-hidden />}
                 </li>
               ))}
             </ol>
-          </section>
+          </div>
+        </section>
 
-          <section aria-labelledby="tiers-heading" className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
-            <h2 id="tiers-heading" className="text-base font-semibold text-slate-900">Two kinds of evidence, never mixed up</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-3">
-                <ToneBadge tone="emerald">{PROVENANCE_LABELS.live_tsa}</ToneBadge>
-                <p className="mt-2 text-sm text-slate-700">Taken in the app. The photo&apos;s hash is stamped by an independent time authority, so the time does not rest on your word or your phone clock.</p>
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-12 sm:px-6">
+          <section aria-labelledby="tiers-heading" className="surface p-5 sm:p-6">
+            <p className="eyebrow">Evidence tiers</p>
+            <h2 id="tiers-heading" className="mt-1 text-lg font-bold tracking-[-0.02em]">Two kinds of evidence, never mixed up</h2>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-hairline bg-paper p-4">
+                <p className="figure text-xs text-ink-3">Tier 1</p>
+                <ToneBadge tone="emerald" className="mt-2">{PROVENANCE_LABELS.live_tsa}</ToneBadge>
+                <p className="mt-2 text-sm text-ink-2">Taken in the app. The photo&apos;s hash is stamped by an independent time authority, so the time does not rest on your word or your phone clock.</p>
               </div>
-              <div className="rounded-lg border border-amber-300 bg-amber-50/60 p-3">
-                <ToneBadge tone="amber">{PROVENANCE_LABELS.retro_exif}</ToneBadge>
-                <p className="mt-2 text-sm text-slate-700">Imported later. The date comes from the photo&apos;s own metadata, which anyone can edit, so it is always shown as self-reported.</p>
+              <div className="rounded-xl border border-hairline bg-paper p-4">
+                <p className="figure text-xs text-ink-3">Tier 2</p>
+                <ToneBadge tone="amber" className="mt-2">{PROVENANCE_LABELS.retro_exif}</ToneBadge>
+                <p className="mt-2 text-sm text-ink-2">Imported later. The date comes from the photo&apos;s own metadata, which anyone can edit, so it is always shown as self-reported.</p>
               </div>
             </div>
           </section>
-
           <PrivacyBanner />
         </div>
       </main>
-      <footer className="border-t border-slate-200 bg-white py-6 text-center text-xs text-slate-600">
-        {APP_NAME} produces arithmetic over your evidence. It is not legal advice, and deposit rules vary by jurisdiction. MIT licensed.
+      <footer className="border-t border-hairline">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-xs text-ink-3 sm:px-6">
+          <span className="flex items-center gap-2 font-semibold text-ink"><BrandMark className="size-5" /> {APP_NAME}</span>
+          <span className="max-w-xl">Arithmetic over your evidence. Not legal advice; deposit rules vary by jurisdiction. MIT licensed.</span>
+        </div>
       </footer>
     </div>
   )

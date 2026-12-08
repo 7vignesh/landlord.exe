@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, Check, Copy, Printer, TriangleAlert } from 'lucide-react'
 import { ReportView } from '@/components/ReportView'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { useAudit } from '@/hooks/useAudit'
+import { useGeneratedAt } from '@/hooks/useNow'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { buildSettlementProposal } from '@/lib/audit'
 import { copyText } from '@/lib/clipboard'
@@ -13,7 +14,7 @@ import { formatMoney } from '@/lib/format'
 export default function Report() {
   const { ws } = useWorkspace()
   const { result, error } = useAudit(ws)
-  const generatedAtUtc = useMemo(() => new Date().toISOString(), [])
+  const generatedAtUtc = useGeneratedAt()
   const [copied, setCopied] = useState(false)
 
   if (!result) {
@@ -36,14 +37,16 @@ export default function Report() {
 
   return (
     <div className="grid grid-cols-1 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <div className="mx-auto flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 print:hidden">
         <Link to="../audit" className={buttonVariants({ variant: 'ghost', size: 'sm' })}><ArrowLeft aria-hidden /> Back to audit</Link>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" onClick={() => void copyMessage()}>{copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? 'Copied' : 'Copy message'}</Button>
           <Button type="button" onClick={() => window.print()} data-testid="print-report"><Printer aria-hidden /> Print or save as PDF</Button>
         </div>
       </div>
-      <ReportView ws={ws} result={result} generatedAtUtc={generatedAtUtc} />
+      <div className="-mx-4 bg-zinc-100 px-3 py-4 sm:mx-0 sm:rounded-2xl sm:px-6 sm:py-8 print:m-0 print:bg-sheet print:p-0">
+        <ReportView ws={ws} result={result} generatedAtUtc={generatedAtUtc} />
+      </div>
     </div>
   )
 }
