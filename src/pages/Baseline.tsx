@@ -39,7 +39,7 @@ export default function Baseline() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-sheet p-4">
             <div className="flex items-start gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-obsidian text-paper"><Camera className="size-4" aria-hidden /></span>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-obsidian text-snow"><Camera className="size-4" aria-hidden /></span>
               <div className="min-w-0">
                 <p className="figure text-[11px] text-ink-3">Tier 1 · recommended</p>
                 <h3 className="text-sm font-semibold">Capture now, sealed on the spot</h3>
@@ -91,7 +91,7 @@ export default function Baseline() {
                     <button
                       type="button"
                       onClick={() => setLive(true)}
-                      className="group flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-300 bg-paper p-4 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:border-ink hover:bg-sheet hover:text-ink"
+                      className="group flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-strong bg-paper p-4 text-sm font-semibold text-ink-2 transition-colors duration-150 hover:border-ink hover:bg-sheet hover:text-ink"
                     >
                       <ImagePlus className="size-5" aria-hidden /> Add a fixture photo to {r.name}
                       <span className="flex items-center gap-1 text-xs font-medium text-ink-3">Tier 1 live capture <ArrowRight className="size-3 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden /></span>

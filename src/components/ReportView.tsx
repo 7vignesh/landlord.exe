@@ -24,9 +24,9 @@ function PhotoProof({ item, label }: { item?: EvidenceView; label: string }) {
         {item.imageUrl ? (
           <img src={item.imageUrl} alt={`${label}: ${item.note || 'photo'}`} className="aspect-[4/3] w-full object-cover" />
         ) : (
-          <div className="grid aspect-[4/3] w-full place-items-center bg-zinc-100 text-xs text-ink-3">Photo not on this device</div>
+          <div className="grid aspect-[4/3] w-full place-items-center bg-muted text-xs text-ink-3">Photo not on this device</div>
         )}
-        <span className="absolute top-2 left-2 rounded bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-paper uppercase">{label}</span>
+        <span className="absolute top-2 left-2 rounded bg-obsidian/85 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-snow uppercase">{label}</span>
       </div>
       <figcaption className="grid gap-2 border-t border-hairline bg-paper p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

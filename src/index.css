@@ -20,14 +20,19 @@
     --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --color-paper: #FAFAFA;
-    --color-sheet: #FFFFFF;
-    --color-ink: #0E0E0E;
-    --color-ink-2: #3F3F46;
-    --color-ink-3: #52525B;
-    --color-hairline: #E4E4E7;
+    /* Theme-aware tokens: values come from :root / .dark below. */
+    --color-paper: var(--paper);
+    --color-sheet: var(--sheet);
+    --color-desk: var(--desk);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-ink-3: var(--ink-3);
+    --color-hairline: var(--hairline);
+    --color-strong: var(--strong);
+    --color-signal: var(--signal);
+    /* Fixed in both themes: the photo-inspection bezel and the text set on it. */
     --color-obsidian: #18181B;
-    --color-signal: #F04E23;
+    --color-snow: #FAFAFA;
 
     --default-transition-duration: 150ms;
     --default-transition-timing-function: ease;
@@ -73,6 +78,17 @@
 }
 
 :root {
+    color-scheme: light;
+    --paper: #FAFAFA;
+    --sheet: #FFFFFF;
+    --desk: #F4F4F5;
+    --ink: #0E0E0E;
+    --ink-2: #3F3F46;
+    --ink-3: #52525B;
+    --hairline: #E4E4E7;
+    --strong: #D4D4D8;
+    --signal: #F04E23;
+
     --background: #FAFAFA;
     --foreground: #0E0E0E;
     --card: #FFFFFF;
@@ -107,12 +123,86 @@
     --sidebar-ring: #71717A;
 }
 
+/*
+ * Dark theme: warm graphite paper, raised sheets, light ink. Applied by the `dark` class on <html>
+ * (see src/lib/theme.ts and the inline script in index.html). Screen only: print is always light.
+ */
+@media screen {
+  .dark {
+    color-scheme: dark;
+    --paper: #0C0C0D;
+    --sheet: #151517;
+    --desk: #050506;
+    --ink: #F4F4F5;
+    --ink-2: #D4D4D8;
+    --ink-3: #A1A1AA;
+    --hairline: #27272A;
+    --strong: #3F3F46;
+    --signal: #FF6A3D;
+
+    --background: #0C0C0D;
+    --foreground: #F4F4F5;
+    --card: #151517;
+    --card-foreground: #F4F4F5;
+    --popover: #151517;
+    --popover-foreground: #F4F4F5;
+    --primary: #FAFAFA;
+    --primary-foreground: #18181B;
+    --secondary: #1E1E21;
+    --secondary-foreground: #F4F4F5;
+    --muted: #1E1E21;
+    --muted-foreground: #A1A1AA;
+    --accent: #1E1E21;
+    --accent-foreground: #F4F4F5;
+    --destructive: #FB7185;
+    --border: #27272A;
+    --input: #27272A;
+    --ring: #A1A1AA;
+    --sidebar: #0C0C0D;
+    --sidebar-foreground: #F4F4F5;
+    --sidebar-primary: #FAFAFA;
+    --sidebar-primary-foreground: #18181B;
+    --sidebar-accent: #1E1E21;
+    --sidebar-accent-foreground: #F4F4F5;
+    --sidebar-border: #27272A;
+    --sidebar-ring: #A1A1AA;
+
+    /*
+     * Status pills keep their meaning in the dark: tints (50–300) become deep washes and the text
+     * shades (700–950) become light. 400–600 are left alone, so they stay usable as solid fills.
+     */
+    --color-emerald-50: #062A1E;
+    --color-emerald-100: #0A3A2A;
+    --color-emerald-200: #115E3F;
+    --color-emerald-300: #16784F;
+    --color-emerald-700: #34D399;
+    --color-emerald-800: #6EE7B7;
+    --color-emerald-900: #A7F3D0;
+    --color-emerald-950: #D1FAE5;
+    --color-amber-50: #2B1F07;
+    --color-amber-100: #3B2A08;
+    --color-amber-200: #5E420C;
+    --color-amber-300: #7A5711;
+    --color-amber-700: #FBBF24;
+    --color-amber-800: #FCD34D;
+    --color-amber-900: #FDE68A;
+    --color-amber-950: #FEF3C7;
+    --color-rose-50: #2B0B14;
+    --color-rose-100: #3F0F1D;
+    --color-rose-200: #641A2C;
+    --color-rose-300: #82243A;
+    --color-rose-700: #FB7185;
+    --color-rose-800: #FDA4AF;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html {
     @apply font-sans;
+    transition: background-color 150ms ease;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;

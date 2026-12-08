@@ -61,8 +61,8 @@ export default function Properties() {
       {items === null && !error && <p className="mt-6 flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading…</p>}
 
       {items?.length === 0 && (
-        <div className="mt-6 rounded-xl border border-dashed border-zinc-300 bg-sheet p-8 text-center">
-          <Building2 className="mx-auto size-8 text-zinc-400" aria-hidden />
+        <div className="mt-6 rounded-xl border border-dashed border-strong bg-sheet p-8 text-center">
+          <Building2 className="mx-auto size-8 text-ink-3" aria-hidden />
           <p className="mt-2 font-medium text-ink">No properties yet</p>
           <p className="text-sm text-ink-3">Add the place you rent, then record its condition room by room.</p>
           <Link to={`/property/${DEMO_WORKSPACE_ID}/baseline`} className={buttonVariants({ variant: 'link' })}>Or look at the demo first</Link>
@@ -72,7 +72,7 @@ export default function Properties() {
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {items?.map((p) => (
           <li key={p.id}>
-            <Link to={`/property/${p.id}/baseline`} className="block rounded-xl border border-hairline bg-sheet p-4 transition-colors hover:border-zinc-400">
+            <Link to={`/property/${p.id}/baseline`} className="block rounded-xl border border-hairline bg-sheet p-4 transition-colors hover:border-ink-3">
               <h2 className="font-semibold text-ink">{p.name}</h2>
               {p.addressLabel && <p className="text-sm text-ink-3">{p.addressLabel}</p>}
               <p className="mt-2 text-sm text-ink-2">{formatDate(p.leaseStart)} to {formatDate(p.leaseEnd)} · deposit {formatMoney(p.depositCents)}</p>

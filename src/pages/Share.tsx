@@ -60,7 +60,7 @@ export default function Share() {
               <span className="min-w-0 flex-1">Shared by the tenant for review. Read-only. This is the demo packet, so opening it is not logged.</span>
               <Link to="/" className={buttonVariants({ variant: 'outline', size: 'sm' })}>About this tool</Link>
             </div>
-            <div className="-mx-4 bg-zinc-100 px-3 py-4 sm:mx-0 sm:rounded-2xl sm:px-6 sm:py-8 print:m-0 print:bg-sheet print:p-0">
+            <div className="-mx-4 bg-desk px-3 py-4 sm:mx-0 sm:rounded-2xl sm:px-6 sm:py-8 print:m-0 print:bg-sheet print:p-0">
               <ReportView ws={ws} result={result} generatedAtUtc={generatedAtUtc} />
             </div>
           </div>

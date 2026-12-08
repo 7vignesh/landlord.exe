@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Building2, LogOut } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { buttonVariants, Button } from '@/components/ui/button'
 import { useAuth } from '@/hooks/useAuth'
 import { APP_NAME } from '@/lib/brand'
@@ -15,11 +16,13 @@ export function SiteHeader({ className }: { className?: string }) {
           <BrandMark />
           {APP_NAME}
         </Link>
+        <div className="flex items-center gap-2">
+        <ThemeToggle />
         <nav aria-label="Account" className="flex items-center gap-1.5">
           {auth.status === 'signed_in' ? (
             <>
-              <Link to="/properties" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                <Building2 aria-hidden /> My Properties
+              <Link to="/properties" aria-label="My Properties" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                <Building2 aria-hidden /> <span className="hidden sm:inline">My Properties</span>
               </Link>
               <Button type="button" variant="outline" size="sm" onClick={() => void auth.signOut()}>
                 <LogOut aria-hidden /> <span className="hidden sm:inline">Sign out</span>
@@ -31,6 +34,7 @@ export function SiteHeader({ className }: { className?: string }) {
             </Link>
           )}
         </nav>
+        </div>
       </div>
     </header>
   )

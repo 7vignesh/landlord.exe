@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
  */
 export function PhotoStage({ children, controls, footer, className }: { children: ReactNode; controls?: ReactNode; footer?: ReactNode; className?: string }) {
   return (
-    <div className={cn('rounded-[20px] bg-obsidian p-1.5 text-paper sm:p-2', className)}>
+    <div className={cn('rounded-[20px] bg-obsidian p-1.5 text-snow sm:p-2', className)}>
       <div className="relative overflow-hidden rounded-[14px]">
         {children}
         {controls && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">{controls}</div>}

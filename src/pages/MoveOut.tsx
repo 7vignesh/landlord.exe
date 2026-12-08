@@ -47,14 +47,14 @@ export default function MoveOut() {
         </div>
         <div className="min-w-40">
           <p className="figure text-right text-xs text-ink-3"><span className="text-ink">{matched.length}</span> / {baseline.length} matched</p>
-          <div className="mt-1 h-1 overflow-hidden rounded-full bg-zinc-200" role="progressbar" aria-label="Fixtures matched" aria-valuemin={0} aria-valuemax={baseline.length} aria-valuenow={matched.length}>
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-hairline" role="progressbar" aria-label="Fixtures matched" aria-valuemin={0} aria-valuemax={baseline.length} aria-valuenow={matched.length}>
             <div className="h-full bg-obsidian transition-[width] duration-150" style={{ width: `${baseline.length ? (matched.length / baseline.length) * 100 : 0}%` }} />
           </div>
         </div>
       </div>
 
       {baseline.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-zinc-300 bg-sheet p-6 text-center text-sm text-ink-2">
+        <div className="rounded-xl border border-dashed border-strong bg-sheet p-6 text-center text-sm text-ink-2">
           There are no move-in photos to match yet. Add them in the Baseline step first.
         </div>
       ) : (
@@ -77,7 +77,7 @@ export default function MoveOut() {
                         className={cn('flex min-w-0 gap-3 rounded-xl border bg-sheet p-2.5 transition-colors duration-150', active ? 'border-ink' : 'border-hairline')}
                         data-testid="moveout-fixture"
                       >
-                        {b.imageUrl ? <img src={b.imageUrl} alt={b.note || 'Move-in photo'} className="size-20 shrink-0 rounded-lg object-cover sm:size-[5.5rem]" /> : <div className="size-20 shrink-0 rounded-lg bg-zinc-100" />}
+                        {b.imageUrl ? <img src={b.imageUrl} alt={b.note || 'Move-in photo'} className="size-20 shrink-0 rounded-lg object-cover sm:size-[5.5rem]" /> : <div className="size-20 shrink-0 rounded-lg bg-muted" />}
                         <div className="grid min-w-0 flex-1 content-between gap-2">
                           <div className="min-w-0">
                             <h3 className="line-clamp-2 text-sm leading-snug font-semibold break-words">{b.note || 'Untitled fixture'}</h3>
@@ -111,7 +111,7 @@ export default function MoveOut() {
               <div className="grid aspect-[4/3] place-items-center rounded-[20px] bg-obsidian p-6 text-center">
                 <div className="max-w-xs">
                   <ScanLine className="mx-auto size-6 text-zinc-400" aria-hidden />
-                  <p className="mt-2 text-sm font-semibold text-paper">Inspection stage</p>
+                  <p className="mt-2 text-sm font-semibold text-snow">Inspection stage</p>
                   <p className="mt-1 text-xs text-zinc-400">Choose Compare on a matched fixture, or capture one with the ghost overlay, to inspect it here.</p>
                 </div>
               </div>

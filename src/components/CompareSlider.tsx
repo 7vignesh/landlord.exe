@@ -79,8 +79,8 @@ export function CompareSlider({
         style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
         draggable={false}
       />
-      <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-paper uppercase">{beforeLabel}</span>
-      <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-paper uppercase">{afterLabel}</span>
+      <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{beforeLabel}</span>
+      <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{afterLabel}</span>
 
       <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-sheet" style={{ left: `${pos}%` }} />
       <div

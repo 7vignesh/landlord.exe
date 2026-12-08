@@ -118,7 +118,7 @@ export function ItemizationDialog({
 
         {request && (
           <SheetFooter className="sticky bottom-0 mt-auto grid grid-cols-1 gap-2 border-t border-hairline bg-sheet p-4 sm:grid-cols-3">
-            <Button type="button" onClick={() => void copy()} className={cn('h-10', copied && 'bg-emerald-700 hover:bg-emerald-700')}>
+            <Button type="button" onClick={() => void copy()} className={cn('h-10', copied && 'bg-emerald-600 text-white hover:bg-emerald-600')}>
               {copied ? <Check aria-hidden /> : <Copy aria-hidden />} {copied ? 'Copied' : 'Copy message'}
             </Button>
             <a className={cn(buttonVariants({ variant: 'outline' }), 'h-10')} href={whatsapp} target="_blank" rel="noreferrer"><MessageCircle aria-hidden /> WhatsApp</a>

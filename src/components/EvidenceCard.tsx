@@ -15,16 +15,16 @@ export function EvidenceCard({ item, title }: { item: EvidenceView; title?: stri
   const label = title ?? (item.note || 'Untitled fixture')
 
   return (
-    <article className="group surface flex h-full min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-zinc-300" data-testid="fixture-card" data-provenance={item.provenance}>
+    <article className="group surface flex h-full min-w-0 flex-col overflow-hidden transition-colors duration-150 hover:border-strong" data-testid="fixture-card" data-provenance={item.provenance}>
       <div className="relative bg-obsidian">
         {item.imageUrl ? (
           <img src={item.imageUrl} alt={item.note || 'Fixture photo'} className="aspect-[4/3] w-full object-cover" loading="lazy" />
         ) : (
-          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-zinc-100 text-xs text-ink-3">
+          <div className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-1 bg-muted text-xs text-ink-3">
             <ImageOff className="size-5" aria-hidden /> This photo is stored on another device
           </div>
         )}
-        <span className="figure absolute bottom-2 left-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[11px] text-paper">{proofId(item)}</span>
+        <span className="figure absolute bottom-2 left-2 rounded-md bg-obsidian/85 px-1.5 py-0.5 text-[11px] text-snow">{proofId(item)}</span>
       </div>
 
       <div className="flex flex-1 flex-col gap-3 p-3.5">

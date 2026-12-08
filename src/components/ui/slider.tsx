@@ -38,12 +38,12 @@ function Slider({
           data-slot="slider-track"
           className={cn(
             "relative grow overflow-hidden rounded-full select-none data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1",
-            dark ? "bg-zinc-700" : "bg-zinc-200"
+            dark ? "bg-zinc-700" : "bg-hairline"
           )}
         >
           <SliderPrimitive.Indicator
             data-slot="slider-range"
-            className={cn("select-none data-horizontal:h-full data-vertical:w-full", dark ? "bg-signal" : "bg-obsidian")}
+            className={cn("select-none data-horizontal:h-full data-vertical:w-full", dark ? "bg-signal" : "bg-primary")}
           />
         </SliderPrimitive.Track>
         {Array.from({ length: _values.length }, (_, index) => (
@@ -55,7 +55,7 @@ function Slider({
               "relative block size-4 shrink-0 rounded-full border-2 transition-[box-shadow,transform] duration-150 select-none after:absolute after:-inset-3 focus-visible:outline-hidden active:scale-110 disabled:pointer-events-none disabled:opacity-50",
               dark
                 ? "border-white bg-white focus-visible:ring-4 focus-visible:ring-signal/50"
-                : "border-obsidian bg-white focus-visible:ring-4 focus-visible:ring-ink/15"
+                : "border-primary bg-sheet focus-visible:ring-4 focus-visible:ring-ink/15"
             )}
           />
         ))}

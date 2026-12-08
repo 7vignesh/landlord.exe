@@ -44,7 +44,7 @@ export default function Report() {
           <Button type="button" onClick={() => window.print()} data-testid="print-report"><Printer aria-hidden /> Print or save as PDF</Button>
         </div>
       </div>
-      <div className="-mx-4 bg-zinc-100 px-3 py-4 sm:mx-0 sm:rounded-2xl sm:px-6 sm:py-8 print:m-0 print:bg-sheet print:p-0">
+      <div className="-mx-4 bg-desk px-3 py-4 sm:mx-0 sm:rounded-2xl sm:px-6 sm:py-8 print:m-0 print:bg-sheet print:p-0">
         <ReportView ws={ws} result={result} generatedAtUtc={generatedAtUtc} />
       </div>
     </div>

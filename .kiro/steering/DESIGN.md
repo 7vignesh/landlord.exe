@@ -44,3 +44,14 @@ Status colour is semantic and only used in pills (`ToneBadge`): emerald = stands
 - Provenance labels come from `src/lib/provenance.ts`; outcome labels from `src/lib/audit/labels.ts`; the landlord status from `src/lib/share.ts`.
 - Exact strings that tests assert: `Unacknowledged — Notice Sent & Logged (UTC)`, `Verified SHA-256 + TSA`, `SHA-256 + TSA (simulated)`, `Retroactive / Self-Reported EXIF`, `Launch Live Move-Out Demo (Unit 4B)`, `Sign In / My Properties`, and the tagline in `src/lib/brand.ts`.
 - Keep `data-testid` attributes stable; `scripts/smoke.mjs` and `src/test/*` depend on them.
+
+## Dark theme
+
+- Light, system (default) and dark, chosen with `ThemeToggle` in the header and saved under `cleardeposit-theme` in `localStorage`. "System" follows the OS live.
+- `src/lib/theme.ts` owns the logic; the inline script in `index.html` applies the saved theme before first paint so dark never flashes light. Keep the two in sync.
+- Use the semantic tokens (`paper`, `sheet`, `desk`, `ink`, `ink-2`, `ink-3`, `hairline`, `strong`, `signal`, `primary`, `muted`); they flip under `.dark`. Do not hard-code light zinc shades (50–300) or `text-paper` on surfaces that must flip.
+- Dark values: paper `#0C0C0D`, sheet `#151517`, desk `#050506`, ink `#F4F4F5`, ink-2 `#D4D4D8`, ink-3 `#A1A1AA`, hairline `#27272A`, signal `#FF6A3D`; primary buttons invert to `#FAFAFA` on `#18181B` text.
+- `obsidian` (`#18181B`) and `snow` (`#FAFAFA`) are fixed in both themes: the photo bezel, labels on photos, and the Step 04 card. Text on obsidian is always `text-snow`.
+- Status colour: in dark mode the emerald, amber and rose tints (50–300) become deep washes and their text shades (700–950) become light, so pills need no `dark:` classes. Shades 400–600 are untouched; use those (with `text-white`) for solid status buttons.
+- Dark is screen-only. Printing always uses the light palette.
+- `npm run smoke` checks the OS-dark path on every screen and the toggle (persist, reload, print stays light).

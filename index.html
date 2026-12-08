@@ -5,12 +5,26 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#FAFAFA" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <meta
       name="description"
       content="ClearDeposit: tamper-evident move-in photos and a deterministic security deposit audit. Fonts are self-hosted: Plus Jakarta Sans for text, JetBrains Mono for figures."
     />
     <title>ClearDeposit — provable move-in photos and a deposit audit</title>
+    <script>
+      // Apply the saved theme before the first paint so dark mode never flashes light.
+      // Mirrors src/lib/theme.ts (THEME_STORAGE_KEY, THEME_COLORS); keep them in sync.
+      ;(function () {
+        try {
+          var pref = localStorage.getItem('cleardeposit-theme')
+          var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          var root = document.documentElement
+          if (dark) root.classList.add('dark')
+          root.style.colorScheme = dark ? 'dark' : 'light'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0C0C0D' : '#FAFAFA')
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

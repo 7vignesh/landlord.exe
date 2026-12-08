@@ -11,7 +11,7 @@ const TONE_CLASS: Record<BadgeTone, string> = {
   emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
   amber: 'border-amber-300 bg-amber-50 text-amber-900',
   rose: 'border-rose-200 bg-rose-50 text-rose-800',
-  slate: 'border-hairline bg-zinc-50 text-ink-2',
+  slate: 'border-hairline bg-muted text-ink-2',
 }
 
 /** A status pill. Colour carries meaning only: emerald stands, amber needs attention, rose disputed, zinc neutral. */

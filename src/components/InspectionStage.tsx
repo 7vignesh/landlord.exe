@@ -61,7 +61,7 @@ export function InspectionStage({ before, after, alt }: { before: EvidenceView; 
           {[{ item: before, label: 'Move-in' }, { item: after, label: 'Move-out' }].map(({ item, label }) => (
             <figure key={label} className="relative aspect-[4/3] bg-zinc-800">
               <img src={item.imageUrl} alt={`${alt}: ${label}`} className="size-full object-cover" />
-              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-paper uppercase">{label}</figcaption>
+              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{label}</figcaption>
             </figure>
           ))}
         </div>
@@ -70,7 +70,7 @@ export function InspectionStage({ before, after, alt }: { before: EvidenceView; 
           <img src={after.imageUrl} alt={`${alt}: Move-out`} className="absolute inset-0 size-full object-cover" />
           <img src={before.imageUrl} alt="" aria-hidden className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-150" style={{ opacity: opacity / 100 }} />
           <AlignmentGuides />
-          <span className="figure pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] text-paper">Move-in ghost at {opacity}%</span>
+          <span className="figure pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] text-snow">Move-in ghost at {opacity}%</span>
         </div>
       )}
     </PhotoStage>

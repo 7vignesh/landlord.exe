@@ -89,7 +89,7 @@ export default function SignIn() {
           </Alert>
         )}
 
-        <div role="tablist" aria-label="Account" className="mt-5 grid grid-cols-2 rounded-lg bg-zinc-100 p-1 text-sm font-medium">
+        <div role="tablist" aria-label="Account" className="mt-5 grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium">
           {(['in', 'up'] as const).map((m) => (
             <button
               key={m}

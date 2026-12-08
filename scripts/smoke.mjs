@@ -27,8 +27,8 @@ const PNG_1PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUl
 
 const browser = await chromium.launch({ executablePath, headless: true })
 
-async function run(name, viewport, steps) {
-  const context = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'] })
+async function run(name, viewport, steps, options = {}) {
+  const context = await browser.newContext({ viewport, permissions: ['clipboard-read', 'clipboard-write'], ...options })
   const page = await context.newPage()
   page.on('console', (m) => {
     if (m.type() === 'error' || m.type() === 'warning') {
@@ -217,6 +217,55 @@ await run('public-routes', { width: 390, height: 844 }, async (page, shot) => {
   await page.getByRole('heading', { name: 'Page not found' }).waitFor()
 })
 
+// Dark theme from the OS preference (no saved choice): every screen renders dark, with no overflow.
+await run('dark-system', { width: 390, height: 844 }, async (page, shot) => {
+  const isDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  await page.goto(base)
+  await page.getByTestId('launch-demo').waitFor()
+  if (!(await isDark())) throw new Error('system dark preference was not applied')
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  if (bg !== 'rgb(12, 12, 13)') throw new Error(`dark page background was ${bg}`)
+  await shot('01-landing')
+  await page.getByTestId('launch-demo').click()
+  await page.getByTestId('share-status-label').waitFor()
+  await shot('02-baseline')
+  await page.getByRole('link', { name: /Move-Out/ }).first().click()
+  await page.getByRole('button', { name: /Compare/ }).first().click()
+  await page.getByTestId('pair-panel').waitFor()
+  await shot('03-moveout')
+  await page.getByRole('link', { name: /Audit/ }).first().click()
+  await page.getByTestId('summary-bar').waitFor()
+  await shot('04-audit')
+  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request Itemization' }).click()
+  await page.getByTestId('itemization-message').waitFor()
+  await shot('05-itemization')
+  await page.keyboard.press('Escape')
+  await page.getByTestId('open-report').click()
+  await page.getByTestId('report').waitFor()
+  await shot('06-report')
+}, { colorScheme: 'dark' })
+
+// The toggle: an explicit choice wins over the OS, survives a reload, and print stays light.
+await run('theme-toggle', { width: 1280, height: 800 }, async (page, shot) => {
+  const isDark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  await page.goto(base)
+  if (await isDark()) throw new Error('light OS preference rendered dark')
+  await page.getByRole('radio', { name: 'Dark theme' }).click()
+  if (!(await isDark())) throw new Error('choosing dark did nothing')
+  await page.reload()
+  // The inline script in index.html must apply the class before the app mounts.
+  await page.waitForFunction(() => document.documentElement.classList.contains('dark'))
+  if ((await page.getByRole('radio', { name: 'Dark theme' }).getAttribute('aria-checked')) !== 'true') throw new Error('saved choice not shown after reload')
+  await page.goto(`${base}/property/demo-unit-4b/report`)
+  await page.getByTestId('report').waitFor()
+  await shot('report-dark')
+  await page.emulateMedia({ media: 'print' })
+  const printBg = await page.evaluate(() => getComputedStyle(document.querySelector('[data-testid="report"]')).backgroundColor)
+  if (printBg !== 'rgb(255, 255, 255)') throw new Error(`print background in dark mode was ${printBg}`)
+  await page.emulateMedia({ media: 'screen' })
+  await page.getByRole('radio', { name: 'Light theme' }).click()
+  if (await isDark()) throw new Error('choosing light did nothing')
+}, { colorScheme: 'light' })
 await browser.close()
 if (problems.length) {
   console.error('\nPROBLEMS:\n' + [...new Set(problems)].map((p) => ` - ${p}`).join('\n'))

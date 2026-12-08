@@ -17,7 +17,7 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
               className={({ isActive }) =>
                 cn(
                   'group relative flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ease-out',
-                  isActive ? 'bg-sheet text-ink ring-1 ring-hairline' : 'text-ink-3 hover:bg-zinc-100 hover:text-ink',
+                  isActive ? 'bg-sheet text-ink ring-1 ring-hairline' : 'text-ink-3 hover:bg-muted hover:text-ink',
                 )
               }
             >

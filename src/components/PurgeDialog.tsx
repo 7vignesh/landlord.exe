@@ -93,7 +93,7 @@ export function PurgeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                 type="button"
                 disabled={!armed || busy}
                 onClick={() => void purge()}
-                className="bg-rose-700 text-white hover:bg-rose-800 disabled:bg-rose-700/40"
+                className="bg-rose-600 text-white hover:bg-rose-500 disabled:bg-rose-600/40"
               >
                 <Trash2 aria-hidden /> Purge evidence
               </Button>

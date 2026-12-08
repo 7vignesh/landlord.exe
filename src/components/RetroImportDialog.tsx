@@ -140,7 +140,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
                     <div className="grid min-w-0 gap-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <p className="figure min-w-0 truncate text-xs text-ink">{d.file.name}</p>
-                        <button type="button" aria-label={`Remove ${d.file.name}`} className="rounded p-1 text-ink-3 transition-colors duration-150 hover:bg-zinc-100 hover:text-ink" onClick={() => remove(d)}><X className="size-4" aria-hidden /></button>
+                        <button type="button" aria-label={`Remove ${d.file.name}`} className="rounded p-1 text-ink-3 transition-colors duration-150 hover:bg-muted hover:text-ink" onClick={() => remove(d)}><X className="size-4" aria-hidden /></button>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <ToneBadge tone="amber"><History aria-hidden /> {hasExif ? PROVENANCE_LABELS.retro_exif : PROVENANCE_LABELS.retro_manual}</ToneBadge>

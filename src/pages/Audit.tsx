@@ -51,7 +51,7 @@ export default function Audit() {
         </div>
 
         {result && result.claims.length === 0 && (
-          <div className="rounded-xl border border-dashed border-zinc-300 bg-sheet p-6 text-center text-sm text-ink-2">
+          <div className="rounded-xl border border-dashed border-strong bg-sheet p-6 text-center text-sm text-ink-2">
             No claims yet. Add each deduction your landlord listed to see what you actually owe.
           </div>
         )}
@@ -76,13 +76,13 @@ export default function Audit() {
         </div>
       </section>
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-obsidian p-5 text-paper">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-obsidian p-5 text-snow dark:border dark:border-hairline">
         <div className="min-w-0">
           <p className="figure text-xs text-zinc-400">Step 04</p>
-          <h2 className="text-base font-semibold text-paper">Polite settlement packet</h2>
+          <h2 className="text-base font-semibold text-snow">Polite settlement packet</h2>
           <p className="mt-0.5 text-sm text-zinc-300">Photos, proof IDs, line-by-line verdicts and the final refund in one printable A4 report.</p>
         </div>
-        <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-paper text-ink hover:bg-sheet')} data-testid="open-report">
+        <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-snow text-obsidian hover:bg-white')} data-testid="open-report">
           <FileText aria-hidden /> Open settlement report <ArrowRight aria-hidden />
         </Link>
       </section>
