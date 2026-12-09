@@ -186,3 +186,58 @@ describe('API router', () => {
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')
   })
 })
+
+describe('audit findings: static serving, headers, proxy hops', () => {
+  it('does not serve files outside the static folder, including sibling folders with the same prefix', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const base = mkdtempSync(join(tmpdir(), 'cd-static-'))
+    mkdirSync(join(base, 'dist'))
+    mkdirSync(join(base, 'dist-server'))
+    writeFileSync(join(base, 'dist', 'index.html'), '<!doctype html><p>app</p>')
+    writeFileSync(join(base, 'dist-server', 'index.js'), 'SERVER SOURCE')
+    const { url, server } = await serve(createApp({ ...config, staticDir: join(base, 'dist') }, {} as EvidenceBucket))
+    try {
+      const http = await import('node:http')
+      const raw = (path: string) =>
+        new Promise<{ status: number; body: string; headers: Record<string, unknown> }>((resolve) => {
+          http.get(`${url}${path}`, (res) => {
+            let body = ''
+            res.on('data', (c) => (body += c))
+            res.on('end', () => resolve({ status: res.statusCode ?? 0, body, headers: res.headers }))
+          })
+        })
+      for (const p of ['/..%2fdist-server%2findex.js', '/%2e%2e/dist-server/index.js', '/..%5cdist-server%5cindex.js']) {
+        const r = await raw(p)
+        expect(r.body).not.toContain('SERVER SOURCE')
+      }
+      const ok = await raw('/')
+      expect(ok.status).toBe(200)
+      expect(ok.headers['x-frame-options']).toBe('DENY')
+      expect(String(ok.headers['content-security-policy'])).toContain("frame-ancestors 'none'")
+      expect(ok.headers['referrer-policy']).toBe('no-referrer')
+    } finally {
+      server.close()
+    }
+  })
+
+  it('API responses forbid framing', async () => {
+    const { url, server } = await serve(createApp(config, {} as EvidenceBucket))
+    try {
+      const res = await fetch(`${url}/api/health`)
+      expect(res.headers.get('x-frame-options')).toBe('DENY')
+      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
+    } finally {
+      server.close()
+    }
+  })
+
+  it('trusts no forwarded-for header locally, one proxy hop when deployed, and caps a bad setting at zero', async () => {
+    const { defaultProxyHops } = await import('./http')
+    expect(defaultProxyHops({ AMPLIFY_BACKEND_URL: 'http://localhost:3001' } as NodeJS.ProcessEnv)).toBe(0)
+    expect(defaultProxyHops({ AMPLIFY_BACKEND_URL: 'https://x.example' } as NodeJS.ProcessEnv)).toBe(1)
+    expect(defaultProxyHops({ TRUSTED_PROXY_HOPS: '2' } as NodeJS.ProcessEnv)).toBe(2)
+    expect(defaultProxyHops({ TRUSTED_PROXY_HOPS: 'lots' } as NodeJS.ProcessEnv)).toBe(0)
+  })
+})

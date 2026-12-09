@@ -135,13 +135,13 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       <section aria-labelledby="r-evidence" className="print-avoid-break mt-8">
         <h3 id="r-evidence" className="eyebrow">2 · What the evidence does and does not show</h3>
         <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-ink-2">
-          <li>Every file has a SHA-256 fingerprint computed on the tenant's device. Any change to the file changes the fingerprint.</li>
+          <li>Every file has a SHA-256 fingerprint, computed on the tenant's device and checked again by the server against the stored file. Any change to the file changes the fingerprint.</li>
           <li>
             {tier1.length} {tier1.length === 1 ? 'item was' : 'items were'} captured live in the app. {tier2.length} {tier2.length === 1 ? 'was' : 'were'} imported afterwards and {tier2.length === 1 ? 'is' : 'are'} labelled “{PROVENANCE_LABELS.retro_exif}”: {tier2.length === 1 ? 'its date comes' : 'their dates come'} from the file's metadata or from the tenant.
           </li>
           <li>
             {stamped.length > 0
-              ? `${stamped.length} ${stamped.length === 1 ? 'item has' : 'items have'} an RFC 3161 timestamp from an independent authority.`
+              ? `${stamped.length} ${stamped.length === 1 ? 'item has' : 'items have'} an RFC 3161 timestamp that the server checked against a configured time-stamping root, and against the file itself, when it was saved. Anyone can check it again with the bundle.`
               : 'No item in this report has an independent RFC 3161 timestamp that can be checked, so the dates shown are reported dates.'}{' '}
             A timestamp shows the exact file existed by that time. It does not show when or where a photo was taken, or who took it.
           </li>

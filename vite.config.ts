@@ -4,7 +4,23 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
 
 // Leave server.port unset: `aws amplifygen3 local run` assigns it and trusts that origin.
-export default defineConfig(({ isSsrBuild }) => ({
+/**
+ * A production build of the app must know its backend, or every account feature is silently switched off while
+ * /api/health still looks fine. Set CLEARDEPOSIT_DEMO_ONLY=1 to build the zero-login demo on purpose without one.
+ */
+function requireBackendForAccountBuild(command: string, isSsrBuild: boolean | undefined) {
+  if (command !== 'build' || isSsrBuild || process.env.VITEST) return
+  if (process.env.CLEARDEPOSIT_DEMO_ONLY === '1') {
+    console.warn('[build] CLEARDEPOSIT_DEMO_ONLY=1: building the demo-only app. Sign-in and accounts are disabled.')
+    return
+  }
+  const missing = ['AMPLIFY_BACKEND_URL', 'AMPLIFY_BACKEND_PUBLISHABLE_KEY'].filter((k) => !process.env[k])
+  if (missing.length) {
+    throw new Error(`Refusing to build: ${missing.join(' and ')} not set, so sign-in and accounts would not work. Set them (aws amplifygen3 local run / the deployment injects them), or set CLEARDEPOSIT_DEMO_ONLY=1 for a demo-only build.`)
+  }
+}
+
+export default defineConfig(({ command, isSsrBuild }) => (requireBackendForAccountBuild(command, isSsrBuild), {
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: [
