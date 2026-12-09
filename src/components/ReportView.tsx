@@ -220,6 +220,9 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
             Useful lives used for age adjustments:{' '}
             {Object.entries(ws.config.usefulLifeMonths).map(([k, v]) => `${CATEGORY_LABELS[k as keyof typeof CATEGORY_LABELS].toLowerCase()} ${v} months`).join(', ')}. These are common rules of thumb, not statute.
           </li>
+          <li data-testid="r-fixed-assumptions">
+            These figures use fixed, generic presets: the useful lives above, age adjustment always on, and the invoice threshold. They cannot be changed in the app and do not reflect any particular jurisdiction's rules.
+          </li>
         </ul>
       </section>
 

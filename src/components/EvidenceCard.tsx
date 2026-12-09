@@ -47,8 +47,6 @@ export function EvidenceCard({ item, title }: { item: EvidenceView; title?: stri
         <dl className="grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-2 gap-y-1 border-t border-hairline pt-2.5 text-xs">
           <dt className="text-ink-3">Captured</dt>
           <dd className="figure truncate text-ink-2">{formatUtc(item.capturedAtUtc)}</dd>
-          <dt className="text-ink-3">SHA-256</dt>
-          <dd className="figure truncate text-ink-2" title={item.sha256}>{item.sha256.slice(0, 16)}…</dd>
           {item.tags.length > 0 && (
             <>
               <dt className="text-ink-3">Defects</dt>

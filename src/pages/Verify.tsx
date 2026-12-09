@@ -23,8 +23,8 @@ const INTEGRITY: Record<Integrity, { tone: BadgeTone; title: string; body: strin
 }
 
 const REPRO: Record<Reproducibility, { tone: BadgeTone; title: string; body: string }> = {
-  reproduced: { tone: 'emerald', title: 'Figures reproduced', body: 'Re-running the named calculation rules over the included input gave exactly the included result.' },
-  mismatch: { tone: 'rose', title: 'Figures do not match', body: 'Re-running the rules over the included input gives a different result than the one in the bundle.' },
+  reproduced: { tone: 'emerald', title: 'Figures reproduced', body: 'Re-running the named calculation rules over the included input gave exactly the included result, and that input matches the deposit, dates and evidence in the manifest. This shows the arithmetic is consistent, not that the tenant’s statements are true.' },
+  mismatch: { tone: 'rose', title: 'Figures do not match', body: 'Either re-running the rules gives a different result than the one in the bundle, or the calculation input describes a different deposit, dates or evidence than the manifest. Details below.' },
   not_reproducible: { tone: 'slate', title: 'Not re-run', body: 'This page does not have the calculation rules the bundle names, or the input is missing.' },
 }
 
@@ -178,6 +178,11 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
           This is a demonstration bundle. Its timestamps come from a test authority whose key is public, so they show how checking works but are not evidence of any real time.
         </p>
       )}
+      <ul className="grid gap-1 text-sm text-ink-2" data-testid="verify-axes-plain">
+        <li><span className="font-semibold text-ink">Integrity:</span> are the files exactly the ones listed when the bundle was made?</li>
+        <li><span className="font-semibold text-ink">Timestamps:</span> can an outside authority show each file existed by a certain time?</li>
+        <li><span className="font-semibold text-ink">Calculation:</span> do the figures follow from the inputs, and do those inputs match the listed evidence and deposit?</li>
+      </ul>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <Axis n={1} title="Bundle integrity" tone={integrity.tone} heading={integrity.title} body={r.anchor.existedByUtc ? `${integrity.body} The manifest existed by ${formatUtc(r.anchor.existedByUtc)}.` : integrity.body} testId="axis-integrity" />
         <Axis n={2} title="Timestamp evidence" {...time} testId="axis-time" />

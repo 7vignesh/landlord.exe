@@ -89,7 +89,7 @@ export function explain(a: ClaimAssessment, money: Money): string {
       return a.flags.includes('age_reduction_applied')
         ? `Supported, reduced to ${money(a.supportedCents)} for the item's age.`
         : a.flags.includes('below_itemization_threshold')
-          ? 'Supported. Small charges like this are not expected to have an invoice.'
+          ? 'Counted as supported under the fixed preset: charges below the invoice threshold are not expected to have an invoice. This is arithmetic, not a finding that the charge is fair.'
           : 'Supported by the invoice details provided.'
   }
 }

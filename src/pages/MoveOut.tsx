@@ -208,7 +208,10 @@ function PairPanel({ before, after }: { before: EvidenceView; after: EvidenceVie
             <span className="figure text-xs text-ink-3">{formatUtc(before.capturedAtUtc)}</span>
           </div>
           <ProvenanceBadge item={before} />
-          <ProofLines item={before} />
+          <details className="text-xs">
+            <summary className="cursor-pointer font-semibold text-ink select-none">Technical details (proof ID, SHA-256, time proof)</summary>
+            <div className="mt-2"><ProofLines item={before} compact /></div>
+          </details>
           {before.note && <p className="text-sm text-ink-2"><span className="text-ink-3">Condition:</span> {before.note}</p>}
         </div>
         <div className="grid min-w-0 content-start gap-2 p-3.5">
@@ -217,7 +220,10 @@ function PairPanel({ before, after }: { before: EvidenceView; after: EvidenceVie
             <span className="figure text-xs text-ink-3">{formatUtc(after.capturedAtUtc)}</span>
           </div>
           <ProvenanceBadge item={after} />
-          <ProofLines item={after} />
+          <details className="text-xs">
+            <summary className="cursor-pointer font-semibold text-ink select-none">Technical details (proof ID, SHA-256, time proof)</summary>
+            <div className="mt-2"><ProofLines item={after} compact /></div>
+          </details>
           <div className="grid gap-1.5">
             <Label htmlFor="pair-note">Condition note</Label>
             <Textarea id="pair-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
