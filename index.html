@@ -25,6 +25,9 @@
         } catch (e) {}
       })()
     </script>
+    <!-- Clickjacking guard: the CDN does not send frame-ancestors/X-Frame-Options for the app (docs/ops/security-headers.md). -->
+    <style id="antiframe">html{display:none}</style>
+    <script>if (window.top === window.self) document.getElementById('antiframe').remove(); else window.top.location = window.self.location</script>
   </head>
   <body>
     <div id="root"></div>

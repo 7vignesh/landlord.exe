@@ -38,6 +38,7 @@ const up = await stackUp()
 type Row = Record<string, any>
 const password = `Pw-${randomUUID()}`
 const emails: string[] = []
+const workspaces: string[] = []
 
 async function signUp(tag: string) {
   const client = createClient(URL_, KEY)
@@ -65,6 +66,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
   async function newWorkspace(user: typeof A) {
     const w = (await user.client.from('workspaces').insert({ name: 'Audit flat', lease_start: '2023-09-01', lease_end: '2025-09-01', deposit_cents: 240000 }).select().single()).data as Row
     const r = (await user.client.from('rooms').insert({ workspace_id: w.id, name: 'Kitchen' }).select().single()).data as Row
+    workspaces.push(w.id)
     return { ws: w.id as string, room: r.id as string }
   }
 
@@ -98,6 +100,8 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
 
   afterAll(async () => {
     server?.close()
+    // Objects first: deleting a user cascades to rows but never to storage.
+    for (const w of workspaces) await bucket.deletePrefix(`${w}/`).catch(() => undefined)
     // Remove every object and user this suite created. Deleting the user cascades to all rows.
     const aws = process.platform === 'win32' ? 'C:\\Program Files\\Amazon\\AWSCLIV2\\aws.exe' : 'aws'
     for (const email of emails) {

@@ -6,7 +6,7 @@
 // Run (PowerShell):
 //   $env:AMPLIFY_BACKEND_URL="http://localhost:3001"; $env:AMPLIFY_BACKEND_PUBLISHABLE_KEY="hpk_v1.local"
 //   $env:CHECK_LOGIN_PASSWORD=[guid]::NewGuid().ToString("N"); node scripts/check-rls.mjs
-import { createClientFromEnv } from '@aws-amplifygen3/backend-client-js'
+import { createClient, createClientFromEnv } from '@aws-amplifygen3/backend-client-js'
 
 const password = process.env.CHECK_LOGIN_PASSWORD
 if (!password) throw new Error('Set CHECK_LOGIN_PASSWORD to a throwaway value')
@@ -46,8 +46,17 @@ try {
     workspace_id: workspaceId, room_id: roomId, phase: 'move_in', storage_key: `rls-check/${Date.now()}`,
     sha256: HASH, mime: 'image/jpeg', bytes: 10, provenance: 'live_chain',
   }).select()
-  check('A can create an evidence item', !item.error && item.data?.length === 1, item.error?.message)
-  const itemId = item.data?.[0]?.id
+  check('A cannot create an evidence item directly (server route only)', !!item.error, 'insert succeeded')
+  // The server (service role) creates the row instead, so the remaining checks have something to aim at.
+  // Local stack only: any SigV4 credentials sign locally.
+  const admin = createClient(process.env.AMPLIFY_BACKEND_URL, { awsCredentialsProvider: async () => ({ accessKeyId: 'local', secretAccessKey: 'local' }) })
+  const owner = (await a.from('workspaces').select('owner_id').eq('id', workspaceId).single()).data?.owner_id
+  const made = await admin.from('evidence_items').insert({
+    owner_id: owner, workspace_id: workspaceId, room_id: roomId, phase: 'move_in', storage_key: `${workspaceId}/rls-check`,
+    sha256: HASH, mime: 'image/jpeg', bytes: 10, provenance: 'live_chain',
+  }).select()
+  check('the server can create an evidence item', !made.error && made.data?.length === 1, made.error?.message)
+  const itemId = made.data?.[0]?.id
 
   // Isolation
   check('B cannot read A\'s workspaces', ((await b.from('workspaces').select('id')).data ?? []).length === 0)
@@ -67,12 +76,12 @@ try {
     workspace_id: workspaceId, evidence_item_id: itemId, seq: 1, item_sha256: HASH,
     captured_at: new Date().toISOString(), prev_hash: '0'.repeat(64), chain_hash: HASH,
   }).select()
-  check('A can append to the hash chain', !chain.error && chain.data?.length === 1, chain.error?.message)
+  check('A cannot append to the hash chain directly (server route only)', !!chain.error, 'insert succeeded')
   const chainUpdate = await a.from('hash_chain').update({ chain_hash: '1'.repeat(64) }).eq('workspace_id', workspaceId).select()
   check('A cannot rewrite the hash chain', !!chainUpdate.error || (chainUpdate.data ?? []).length === 0, 'update succeeded')
 
   // Share events: tenant cannot forge an "opened" event or set the time
-  const link = await a.from('share_links').insert({ workspace_id: workspaceId, token_hash: HASH, expires_at: new Date(Date.now() + 864e5).toISOString() }).select()
+  const link = await a.from('share_links').insert({ workspace_id: workspaceId, token_hash: [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join(''), expires_at: new Date(Date.now() + 864e5).toISOString() }).select()
   check('A can create a share link', !link.error && link.data?.length === 1, link.error?.message)
   const linkId = link.data?.[0]?.id
   const opened = await a.from('share_events').insert({ share_link_id: linkId, kind: 'opened' }).select()
@@ -83,7 +92,9 @@ try {
   check('A cannot set the event time', !!forgedTime.error || (forgedTime.data ?? []).length === 0, 'insert succeeded')
 } finally {
   // Deleting the workspace cascades to every child row.
-  if (workspaceId) await a.from('workspaces').delete().eq('id', workspaceId)
+  // Clients can no longer delete workspaces; the test users are deleted afterwards, which cascades to every row.
+  const del = workspaceId ? await a.from('workspaces').delete().eq('id', workspaceId).select() : { error: null }
+  check('A cannot delete a workspace directly (purge route only)', !!del.error, 'delete succeeded')
 }
 
 const ok = results.length > 0 && results.every(Boolean)

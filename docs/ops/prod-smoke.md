@@ -18,10 +18,12 @@ node scripts/smoke.mjs https://handoverproof.amplify.app     # browser: demo, Ve
 | A2 | `/api/health` | `{ ok: true, timestamping: <bool> }`; `timestamping` false until a permitted authority is configured |
 | A3 | Unknown API route, tenant routes, timestamp relay without a session | 404, 401, 401 |
 | A4 | Malformed share token | 404 JSON, no stack trace |
-| A5 | API headers | `cache-control: no-store`, `x-content-type-options: nosniff` |
+| A5 | API headers | `cache-control: no-store`, `x-content-type-options: nosniff`, `x-frame-options: DENY`, CSP `frame-ancestors 'none'` |
+| A5b | App (CDN) headers on `/` and `/share/x` | Record what the CDN sends. Today the platform serves `dist` itself; `x-frame-options`/CSP are set by `server/http.ts` only in local static mode. If the CDN sends none, framing protection for the share page is **missing in production** (see Remaining limitations) |
+| A9 | Built artifact | `node scripts/check-built-spa.mjs https://<backend-url>` on the build that is deployed: backend URL and key are in the SPA bundle; SPA rewrites present |
 | A6 | `/samples/*.zip`, `/trust/*.pem` | served |
 | A7 | Bucket posture | no lifecycle rule outside `tmp/`; public access blocked; SSE; TLS-only; CORS allows the production origin |
-| A8 | Demo in a browser | loads without sign-in; no `/api` calls; Verify page shows "Intact and anchored" for the genuine sample and "Changed or damaged" for the tampered one; no console errors; no horizontal overflow at 390x844 |
+| A8 | Demo in a browser | loads without sign-in; no `/api` calls; Verify page shows "Demonstration only — not independently timestamped" for the genuine sample and "Changed or damaged" for the tampered one; no console errors; no horizontal overflow at 390x844 |
 
 ## B. One throwaway account on production (needs approval)
 
@@ -30,18 +32,22 @@ node scripts/smoke.mjs https://handoverproof.amplify.app     # browser: demo, Ve
 | B1 | Sign up, receive the verification email, sign in, reload keeps the session |
 | B2 | Start a dispute (deposit and move-out date only) and a protect workspace |
 | B3 | Live capture of a small image: hash-chain fallback while no authority is configured; RFC 3161 token once one is |
-| B4 | Upload round trip: presigned PUT with SSE and checksum succeeds from the production origin (fails today: CORS, see `s3-retention.md`) |
+| B4 | Upload round trip from the production origin: reserve, presigned PUT (SSE, checksum, signed length), finalize. CORS was fixed 2026-12-10 |
+| B4b | Oversize and false-size uploads against real S3: PUT a body longer than the reserved size to the presigned URL -> 403 from S3 (signature covers `content-length`); finalize after a wrong-type upload -> 422 and the object is gone |
+| B4c | Concurrent reservations on one workspace stop at 100 items / 240 MB |
 | B5 | Upload a PDF document; a renamed non-PDF is refused; the 101st file is refused |
 | B6 | Add charges, see the range, open the report |
 | B7 | Share link: open in a private window, acknowledge (digest stored), revoke (link returns 404) |
 | B8 | Export the bundle and check it on `/verify` |
-| B9 | Purge: zero rows and zero objects for that workspace |
+| B9 | Purge: zero evidence, chain, claim, audit-run, link and reservation rows and zero objects for that workspace; the property record stays |
+| B9b | Delete one photo from a three-photo chain, export, verify: chain intact, one entry noted as deleted |
 | B10 | Delete the throwaway account |
 
 ## C. Local only (destructive, multi-user, or needs service-role access)
 
 - `npm run test:e2e`: 11 flows on desktop (1280x800) and phone (390x844), Microsoft Edge: demo, auth, protect start, live capture with SSE and checksum, retroactive import, ghost overlay, deductions with ranges, landlord link with acknowledgement digest and revocation, cross-account RLS, purge, dispute start with a private document, export and local verification.
 - `scripts/check-rls.mjs` (two throwaway users).
+- `npx vitest run server/evidence.integration.test.ts`: storage abuse (false size, MIME spoofing, concurrent quota, abandoned uploads), forged provenance and tokens, grants, chain deletion (first, middle, last, repeated), purge and delete fault injection, share-link expiry bound, concurrent acknowledgements. Needs the local stack and MinIO; MinIO results do not prove AWS behaviour (B4b covers that).
 - `npx tsx scripts/verify-adapter-boot.mjs`-style boot check of the built artifact: `node scripts/verify-adapter-boot.mjs`.
 
 ## D. Periodic

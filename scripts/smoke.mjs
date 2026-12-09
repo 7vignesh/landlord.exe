@@ -199,7 +199,7 @@ async function tour(page, shot) {
   // Verify page: both samples, checked locally
   await page.goto(`${base}/verify`)
   await page.getByRole('button', { name: 'genuine sample' }).click()
-  if ((await page.getByTestId('axis-integrity-status').innerText()) !== 'Intact and anchored') throw new Error('genuine sample did not verify')
+  if ((await page.getByTestId('axis-integrity-status').innerText()) !== 'Demonstration only — not independently timestamped') throw new Error('genuine sample did not verify as a demonstration bundle')
   await shot('14-verify-genuine')
   await page.getByRole('button', { name: 'tampered sample' }).click()
   await page.getByText('Changed or damaged').waitFor()
