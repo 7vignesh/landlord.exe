@@ -74,7 +74,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
     const reserve = await call(jwt, 'POST', '/api/evidence/upload-url', { workspaceId: opts.ws ?? ws, mime: opts.mime ?? 'image/jpeg', bytes: opts.declaredBytes ?? data.length, sha256: sha(data) })
     if (reserve.status !== 200) return { reserve }
     const r = (await reserve.json()) as { reservationId: string; key: string; url: string; headers: Record<string, string> }
-    const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: data })
+    const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
     if (!put.ok) return { reserve, r, put }
     const finalize = await call(jwt, 'POST', '/api/evidence/finalize', {
       reservationId: r.reservationId, phase: 'move_in', roomId: opts.room ?? room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString(), flags: [], tags: [], note: '',
@@ -163,7 +163,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
     const data = jpeg(2048)
     const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
     const r = (await reserve.json()) as { reservationId: string; key: string; url: string; headers: Record<string, string> }
-    expect((await fetch(r.url, { method: 'PUT', headers: r.headers, body: data })).ok).toBe(true)
+    expect((await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })).ok).toBe(true)
     await sweepStorage(config, bucket, { force: true })
     expect((await bucket.readExact(r.key, data.length)).status).toBe('ok') // still reserved: untouched
     await admin.from('upload_reservations').update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq('id', r.reservationId).select()
@@ -220,7 +220,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
     const data = jpeg(900)
     const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
     const r = (await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> }
-    await fetch(r.url, { method: 'PUT', headers: r.headers, body: data })
+    await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
     expect((await call(B.jwt, 'POST', '/api/evidence/finalize', { reservationId: r.reservationId, phase: 'move_in', roomId: room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString() })).status).toBe(404)
     const mine = ((await (await save(jpeg(901))).finalize!.json()) as Row).id
     expect((await call(B.jwt, 'DELETE', `/api/evidence/${mine}`)).status).toBe(404)

@@ -21,8 +21,8 @@ import { DEFAULT_ZIP_LIMITS, ZipError, readZip, type ZipLimits } from './zip'
 
 export type CheckStatus = 'pass' | 'fail' | 'indeterminate' | 'unsupported' | 'not_applicable'
 /**
- * erified_demonstration: contents match and the manifest carries a token from the public demonstration authority.
- * Anyone can produce that, so it is never presented as erified_anchored (independent timestamp).
+ * 'verified_demonstration': contents match and the manifest carries a token from the public demonstration authority.
+ * Anyone can produce that, so it is never presented as 'verified_anchored' (independent timestamp).
  */
 export type Integrity = 'verified_anchored' | 'verified_demonstration' | 'verified_unanchored' | 'failed' | 'indeterminate'
 export type TimeEvidence =
