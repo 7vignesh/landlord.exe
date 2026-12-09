@@ -8,18 +8,18 @@ import { PrivacyCard } from '@/components/PrivacyCard'
 import { SummaryBar } from '@/components/SummaryBar'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useAudit } from '@/hooks/useAudit'
+import { useAssessment } from '@/hooks/useAudit'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import type { ClaimView } from '@/lib/repo'
 import { cn } from '@/lib/utils'
 
 export default function Audit() {
   const { ws, mutate, busy } = useWorkspace()
-  const { result, error } = useAudit(ws)
+  const { result, error } = useAssessment(ws)
   const [editing, setEditing] = useState<ClaimView | 'new' | null>(null)
   const [itemize, setItemize] = useState<string[] | null>(null)
 
-  const pending = result?.claims.filter((c) => c.outcome === 'disputed_unitemized') ?? []
+  const pending = result?.claims.filter((c) => c.status === 'documentation_pending') ?? []
 
   // A flex column (not a grid) so the ledger strip can stay sticky while the claims scroll under it.
   return (
@@ -28,7 +28,7 @@ export default function Audit() {
       {error && (
         <Alert variant="destructive" role="alert">
           <TriangleAlert aria-hidden />
-          <AlertTitle>The audit could not run</AlertTitle>
+          <AlertTitle>The assessment could not run</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
@@ -37,8 +37,8 @@ export default function Audit() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="eyebrow">Step 03</p>
-            <h2 id="claims-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Deduction audit</h2>
-            <p className="mt-0.5 text-sm text-ink-3">Fixed rules over your evidence: the same input always gives the same answer.</p>
+            <h2 id="claims-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Deductions</h2>
+            <p className="mt-0.5 text-sm text-ink-3">Each charge is checked against your photos, documents and dates by fixed, published rules. The same input always gives the same figures.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {pending.length > 0 && (
@@ -52,7 +52,7 @@ export default function Audit() {
 
         {result && result.claims.length === 0 && (
           <div className="rounded-xl border border-dashed border-strong bg-sheet p-6 text-center text-sm text-ink-2">
-            No claims yet. Add each deduction your landlord listed to see what you actually owe.
+            No charges yet. Add each deduction your landlord listed, as written on their statement.
           </div>
         )}
 
@@ -80,7 +80,7 @@ export default function Audit() {
         <div className="min-w-0">
           <p className="figure text-xs text-zinc-400">Step 04</p>
           <h2 className="text-base font-semibold text-snow">Polite settlement packet</h2>
-          <p className="mt-0.5 text-sm text-zinc-300">Photos, proof IDs, line-by-line assessments and the final refund in one printable A4 report.</p>
+          <p className="mt-0.5 text-sm text-zinc-300">Photos, documents, line-by-line assessments and the refund range in one printable report, plus a bundle anyone can verify.</p>
         </div>
         <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-snow text-obsidian hover:bg-white')} data-testid="open-report">
           <FileText aria-hidden /> Open settlement report <ArrowRight aria-hidden />

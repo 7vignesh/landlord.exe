@@ -4,16 +4,16 @@ import { ArrowLeft, Check, Copy, Printer, TriangleAlert } from 'lucide-react'
 import { ReportView } from '@/components/ReportView'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { useAudit } from '@/hooks/useAudit'
+import { useAssessment } from '@/hooks/useAudit'
 import { useGeneratedAt } from '@/hooks/useNow'
 import { useWorkspace } from '@/hooks/useWorkspace'
-import { buildSettlementProposal } from '@/lib/audit'
+import { buildSettlementProposal } from '@/lib/audit/v2/messages'
 import { copyText } from '@/lib/clipboard'
 import { formatMoney } from '@/lib/format'
 
 export default function Report() {
   const { ws } = useWorkspace()
-  const { result, error } = useAudit(ws)
+  const { result, error } = useAssessment(ws)
   const generatedAtUtc = useGeneratedAt()
   const [copied, setCopied] = useState(false)
 

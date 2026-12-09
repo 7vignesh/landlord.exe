@@ -5,9 +5,9 @@ import { PrivacyBanner } from '@/components/PrivacyBanner'
 import { SiteHeader } from '@/components/SiteHeader'
 import { ProvenanceBadge, ToneBadge } from '@/components/badges'
 import { buttonVariants } from '@/components/ui/button'
-import { runAudit } from '@/lib/audit'
+import { assessmentInputFrom, runAssessment } from '@/lib/audit/v2'
 import { APP_DESCRIPTOR, APP_NAME, APP_TAGLINE } from '@/lib/brand'
-import { DEMO_WORKSPACE_ID, demoAuditInput, getDemoWorkspace } from '@/lib/demo/seed'
+import { DEMO_WORKSPACE_ID, getDemoWorkspace } from '@/lib/demo/seed'
 import { formatDate, formatMoney } from '@/lib/format'
 import { PROVENANCE_LABELS } from '@/lib/provenance'
 import { resetDemo } from '@/lib/repo'
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils'
 
 // The preview card is computed by the real audit engine from the demo seed, so it can never drift from the demo.
 const DEMO = getDemoWorkspace()
-const DEMO_AUDIT = runAudit(demoAuditInput(DEMO))
+const DEMO_AUDIT = runAssessment(assessmentInputFrom(DEMO))
 const DEMO_PHOTOS = DEMO.evidence.length
 
 const STEPS = [
@@ -41,10 +41,12 @@ const STEPS = [
 
 function ReconciliationPreview() {
   const t = DEMO_AUDIT.totals
+  const ranged = t.pendingCents > 0
   const rows = [
     { label: 'Deposit held', value: formatMoney(t.depositCents), tone: 'text-ink' },
     { label: 'Deductions claimed', value: formatMoney(t.claimedCents), tone: 'text-ink-2' },
-    { label: 'Disputed deductions caught', value: `−${formatMoney(t.disputedCents)}`, tone: 'text-rose-700' },
+    { label: 'Not supported by the evidence', value: formatMoney(t.contestedCents), tone: 'text-emerald-700' },
+    ...(ranged ? [{ label: 'Waiting for invoices', value: formatMoney(t.pendingCents), tone: 'text-amber-800' }] : []),
   ]
   const seededBadges = [DEMO.evidence.find((e) => e.provenance === 'live_tsa'), DEMO.evidence.find((e) => e.provenance === 'live_chain'), DEMO.evidence.find((e) => e.provenance === 'retro_exif')].filter(
     (e): e is NonNullable<typeof e> => Boolean(e),
@@ -57,7 +59,7 @@ function ReconciliationPreview() {
           <p className="mt-0.5 text-sm font-semibold text-ink">Deposit reconciliation</p>
           <p className="figure mt-0.5 text-xs text-ink-3">{formatDate(DEMO.lease.startISO)} → {formatDate(DEMO.lease.endISO)} · {DEMO_AUDIT.tenancyMonths} mo</p>
         </div>
-        <ToneBadge tone="emerald">Audit engine v{DEMO_AUDIT.engineVersion}</ToneBadge>
+        <ToneBadge tone="slate">Rules {DEMO_AUDIT.rulesVersion}</ToneBadge>
       </div>
 
       <dl className="divide-y divide-hairline px-5">
@@ -68,13 +70,13 @@ function ReconciliationPreview() {
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-3 py-3.5">
-          <dt className="text-sm font-semibold text-ink">Net refundable</dt>
-          <dd className="figure text-2xl font-medium tracking-[-0.02em] text-emerald-700 sm:text-[28px]">{formatMoney(t.refundDueCents)}</dd>
+          <dt className="text-sm font-semibold text-ink">{ranged ? 'Refund range' : 'Refund'}</dt>
+          <dd className="figure text-2xl font-medium tracking-[-0.02em] text-emerald-700 sm:text-[28px]">{ranged ? `${formatMoney(t.refundIfPendingAllowedCents)} – ${formatMoney(t.refundIfOnlyDocumentedCents)}` : formatMoney(t.refundIfOnlyDocumentedCents)}</dd>
         </div>
       </dl>
 
       <figcaption className="border-t border-hairline bg-paper px-5 py-3.5">
-        <p className="text-xs font-semibold text-ink-2">{DEMO_PHOTOS} photos sealed with SHA-256 · {DEMO_AUDIT.claims.length} claims audited</p>
+        <p className="text-xs font-semibold text-ink-2">{DEMO_PHOTOS} photos with SHA-256 fingerprints · {DEMO_AUDIT.claims.length} charges assessed</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {seededBadges.map((e) => (
             <ProvenanceBadge key={e.id} item={{ provenance: e.provenance, timestamp: e.simulatedTimestamp ? { ...e.simulatedTimestamp } : undefined }} />

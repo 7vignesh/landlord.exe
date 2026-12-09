@@ -120,16 +120,16 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
     })
 
     await test.step(s('audit totals'), async () => {
-      await page.getByRole('link', { name: /Deduction Audit/ }).click()
-      expect(await ledger(page)).toEqual({ deposit: '₹1,20,000', claimed: '₹55,650', disputed: '₹44,100', refund: '₹1,08,450' })
-      for (const label of ['Approved', 'Approved (Reduced)', 'Disputed: Pre-Existing Defect', 'Disputed: Normal Wear & Tear', 'Disputed: Missing Itemized Invoice']) {
+      await page.getByRole('link', { name: /Deductions/ }).click()
+      expect(await ledger(page)).toEqual({ deposit: '₹1,20,000', claimed: '₹55,650', supported: '₹11,550', refund: '₹94,950to₹1,08,450' })
+      for (const label of ['Supported by what was provided', 'Supported after an age adjustment', 'Move-in record shows this already', 'Past its assumed useful life', 'Waiting for an itemized invoice']) {
         await expect(page.getByText(label, { exact: true }).first()).toBeVisible()
       }
       await expectNoHorizontalOverflow(page, 'audit')
     })
 
     await test.step(s('itemization: copy, WhatsApp and email'), async () => {
-      await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request Itemization' }).click()
+      await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request itemization' }).click()
       const message = await page.getByTestId('itemization-message').inputValue()
       expect(message).toContain('Repainting living room and bedroom (₹18,000)')
       expect(message).toContain('a copy of the invoice or receipt')
@@ -405,8 +405,8 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('7 · deduction audit CRUD with live refund math and the itemization request', async () => {
-    await page.getByRole('link', { name: /Deduction Audit/ }).click()
-    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹0', disputed: '₹0', refund: '₹90,000' })
+    await page.getByRole('link', { name: /Deductions/ }).click()
+    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹0', supported: '₹0', refund: '₹90,000' })
 
     const addClaim = async (fields: { what: string; type: string; amount: string; room?: string; defect?: string; invoiceRef?: string; invoiceTotal?: string }) => {
       await page.getByRole('button', { name: 'Add claim' }).click()
@@ -423,18 +423,18 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     const card = (what: string) => page.getByTestId('claim-card').filter({ hasText: what })
 
     await addClaim({ what: 'Repaint living wall', type: 'Painting', amount: '12000', room: 'Living Room' })
-    await expect(card('Repaint living wall')).toHaveAttribute('data-outcome', 'disputed_unitemized')
-    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹12,000', disputed: '₹12,000', refund: '₹90,000' })
+    await expect(card('Repaint living wall')).toHaveAttribute('data-status', 'documentation_pending')
+    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹12,000', supported: '₹0', refund: '₹86,000to₹90,000' })
 
     await addClaim({ what: 'Wall scuff repair', type: 'Repair', amount: '3000', room: 'Living Room', defect: 'wall-scuff', invoiceRef: 'INV-77', invoiceTotal: '3000' })
-    await expect(card('Wall scuff repair')).toHaveAttribute('data-outcome', 'disputed_preexisting')
+    await expect(card('Wall scuff repair')).toHaveAttribute('data-status', 'contradicted_by_move_in_evidence')
 
     await addClaim({ what: 'Broken towel rail', type: 'Repair', amount: '2500', invoiceRef: 'R-1', invoiceTotal: '2500' })
-    await expect(card('Broken towel rail')).toHaveAttribute('data-outcome', 'approved')
-    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹17,500', disputed: '₹15,000', refund: '₹87,500' })
+    await expect(card('Broken towel rail')).toHaveAttribute('data-status', 'documented')
+    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹17,500', supported: '₹2,500', refund: '₹83,500to₹87,500' })
 
-    await test.step('Request Itemization copies a valid polite message', async () => {
-      await card('Repaint living wall').getByRole('button', { name: 'Request Itemization' }).click()
+    await test.step('Request itemization copies a valid polite message', async () => {
+      await card('Repaint living wall').getByRole('button', { name: 'Request itemization' }).click()
       const message = await page.getByTestId('itemization-message').inputValue()
       expect(message).toContain('Repaint living wall (₹12,000): could you please send a copy of the invoice or receipt')
       expect(message).toContain('for E2E Flat 12, Green Park')
@@ -445,24 +445,25 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
       await page.keyboard.press('Escape')
     })
 
-    await test.step('edit: an itemized invoice turns the painting claim into a depreciated share', async () => {
+    await test.step('edit: an itemized invoice turns the waiting painting charge into a supported, age-adjusted one', async () => {
       await card('Repaint living wall').getByRole('button', { name: 'Edit' }).click()
       await page.getByLabel('Invoice or receipt number').fill('INV-9')
       await page.getByLabel('Invoice total (₹)').fill('12000')
       await page.getByRole('button', { name: 'Save changes' }).click()
-      await expect(card('Repaint living wall')).toHaveAttribute('data-outcome', 'approved_reduced')
-      // Painting: 36-month life, 24 months of tenancy, so 12/36 of ₹12,000 = ₹4,000 is allowed.
-      expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹17,500', disputed: '₹11,000', refund: '₹83,500' })
+      await expect(card('Repaint living wall')).toHaveAttribute('data-status', 'documented')
+      // Painting: 36-month life, 24 months of tenancy, so 12/36 of ₹12,000 = ₹4,000 is supported.
+      await expect(card('Repaint living wall').getByText('Supported after an age adjustment')).toBeVisible()
+      expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹17,500', supported: '₹6,500', refund: '₹83,500' })
     })
 
     await test.step('delete', async () => {
       await card('Broken towel rail').getByRole('button', { name: 'Delete claim: Broken towel rail' }).click()
       await expect(card('Broken towel rail')).toHaveCount(0)
-      expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹15,000', disputed: '₹11,000', refund: '₹86,000' })
+      expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹15,000', supported: '₹4,000', refund: '₹86,000' })
     })
 
     await page.reload()
-    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹15,000', disputed: '₹11,000', refund: '₹86,000' })
+    expect(await ledger(page)).toEqual({ deposit: '₹90,000', claimed: '₹15,000', supported: '₹4,000', refund: '₹86,000' })
     expect((await adminDb.from('claims').select('description').eq('workspace_id', propertyId)).data).toHaveLength(2)
     await expectNoHorizontalOverflow(page, 'account audit')
   })
@@ -581,7 +582,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('9 · typed PURGE deletes every photo and evidence record, and they stay gone after reload', async () => {
-    await page.getByRole('link', { name: /Deduction Audit/ }).click()
+    await page.getByRole('link', { name: /Deductions/ }).click()
     await page.getByRole('button', { name: 'Purge All Property Evidence' }).click()
     const confirm = page.getByRole('button', { name: /^Purge evidence/ })
     await expect(confirm).toBeDisabled()

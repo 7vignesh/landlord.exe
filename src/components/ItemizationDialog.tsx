@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { buildItemizationRequest, type AuditResult } from '@/lib/audit'
+import type { AssessmentResult } from '@/lib/audit/v2'
+import { buildItemizationRequest } from '@/lib/audit/v2/messages'
 import { copyText } from '@/lib/clipboard'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -21,7 +22,7 @@ export function ItemizationDialog({
 }: {
   open: boolean
   onOpenChange: (o: boolean) => void
-  result: AuditResult
+  result: AssessmentResult
   /** Limit the message to these claims. Default: every unitemized claim. */
   claimIds?: string[]
   propertyLabel: string
@@ -30,18 +31,18 @@ export function ItemizationDialog({
   const [tenant, setTenant] = useState('')
   const [copied, setCopied] = useState(false)
 
-  const subset = useMemo<AuditResult>(() => (claimIds ? { ...result, claims: result.claims.filter((c) => claimIds.includes(c.claimId)) } : result), [result, claimIds])
   const request = useMemo(
     () =>
-      buildItemizationRequest(subset, {
+      buildItemizationRequest(result, {
+        claimIds,
         landlordName: landlord.trim() || undefined,
         tenantName: tenant.trim() || undefined,
         propertyLabel,
         format: formatMoney,
       }),
-    [subset, landlord, tenant, propertyLabel],
+    [result, claimIds, landlord, tenant, propertyLabel],
   )
-  const pending = subset.claims.filter((c) => c.outcome === 'disputed_unitemized')
+  const pending = result.claims.filter((c) => request?.claimIds.includes(c.claimId))
 
   async function copy() {
     if (request && (await copyText(request.body))) {

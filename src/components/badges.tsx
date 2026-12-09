@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { AlertTriangle, CheckCircle2, History, Link2, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { OUTCOME_LABELS, OUTCOME_TONES, type Outcome, type Tone } from '@/lib/audit'
+import type { Tone } from '@/lib/audit'
+import { STATUS_TONES, statusLabel, type ClaimAssessment } from '@/lib/audit/v2'
 import { badgeTextFor, isRetroactive } from '@/lib/provenance'
 import type { EvidenceView } from '@/lib/repo'
 
@@ -56,12 +57,13 @@ export function ProvenanceBadge({ item, className }: { item: Pick<EvidenceView, 
   )
 }
 
-export function OutcomeBadge({ outcome, className }: { outcome: Outcome; className?: string }) {
-  const tone = OUTCOME_TONES[outcome]
-  const Icon = tone === 'emerald' ? CheckCircle2 : tone === 'rose' ? ShieldAlert : AlertTriangle
+/** The assessment of one claim. Words carry the meaning; colour only repeats it. */
+export function StatusBadge({ assessment, className }: { assessment: Pick<ClaimAssessment, 'status' | 'flags'>; className?: string }) {
+  const tone = STATUS_TONES[assessment.status]
+  const Icon = tone === 'emerald' ? ShieldAlert : tone === 'amber' ? AlertTriangle : CheckCircle2
   return (
     <ToneBadge tone={tone} className={className}>
-      <Icon aria-hidden /> {OUTCOME_LABELS[outcome]}
+      <Icon aria-hidden /> {statusLabel(assessment)}
     </ToneBadge>
   )
 }

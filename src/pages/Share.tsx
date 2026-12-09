@@ -6,10 +6,9 @@ import { SiteHeader } from '@/components/SiteHeader'
 import { ToneBadge } from '@/components/badges'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { baselineOf } from '@/hooks/useAudit'
+import { assess } from '@/hooks/useAudit'
 import { useGeneratedAt } from '@/hooks/useNow'
 import { ApiError, apiPublic } from '@/lib/api'
-import { runAudit, type AuditResult } from '@/lib/audit'
 import { DEMO_SHARE_TOKEN } from '@/lib/demo/seed'
 import { formatUtc } from '@/lib/format'
 import { APP_AUDIT_CONFIG } from '@/lib/repo/backendRepo'
@@ -62,10 +61,7 @@ export default function Share() {
     }
   }, [token])
 
-  const result: AuditResult | null = useMemo(
-    () => (state.kind === 'ready' ? runAudit({ lease: state.ws.lease, baseline: baselineOf(state.ws), claims: state.ws.claims, config: state.ws.config }) : null),
-    [state],
-  )
+  const result = useMemo(() => (state.kind === 'ready' ? assess(state.ws).result : null), [state])
 
   async function acknowledge() {
     setAcking(true)

@@ -1,12 +1,14 @@
 import { BrandMark } from '@/components/BrandMark'
-import { OutcomeBadge, ProvenanceBadge } from '@/components/badges'
+import { ProvenanceBadge, StatusBadge } from '@/components/badges'
 import { ProofLines } from '@/components/ProofLines'
-import { buildSettlementProposal, CATEGORY_LABELS, type AuditResult } from '@/lib/audit'
+import { CATEGORY_LABELS } from '@/lib/audit'
+import { MISSING_TEXT, describeAssumption, describeStep, explain, type AssessmentResult } from '@/lib/audit/v2'
+import { buildSettlementProposal } from '@/lib/audit/v2/messages'
 import { APP_NAME } from '@/lib/brand'
 import { pairFor } from '@/lib/evidencePairs'
 import { formatDate, formatMoney, formatUtc } from '@/lib/format'
 import { proofId } from '@/lib/proof'
-import { isRetroactive } from '@/lib/provenance'
+import { PROVENANCE_LABELS, isRetroactive } from '@/lib/provenance'
 import type { EvidenceView, WorkspaceView } from '@/lib/repo'
 import { cn } from '@/lib/utils'
 
@@ -31,7 +33,7 @@ function PhotoProof({ item, label }: { item?: EvidenceView; label: string }) {
       <figcaption className="grid gap-2 border-t border-hairline bg-paper p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="figure text-[11px] font-medium text-ink">{proofId(item)}</span>
-          <span className="figure text-[11px] text-ink-3">{formatUtc(item.capturedAtUtc)}</span>
+          <span className="figure text-[11px] text-ink-3">Reported {formatUtc(item.capturedAtUtc)}</span>
         </div>
         <ProvenanceBadge item={item} className="text-[11px]" />
         <ProofLines item={item} />
@@ -49,15 +51,21 @@ function Row({ label, value, testId, strong, tone }: { label: string; value: str
   )
 }
 
-/** The settlement packet as an A4 folio. Screen-only controls live outside this component. */
-export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; result: AuditResult; generatedAtUtc: string }) {
+/** The settlement report as an A4 folio. Screen-only controls live outside this component. */
+export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; result: AssessmentResult; generatedAtUtc: string }) {
   const t = result.totals
   const proposal = buildSettlementProposal(result, { propertyLabel: ws.name, format: formatMoney })
-  const photos = ws.evidence
-  const tier1 = photos.filter((e) => !isRetroactive(e.provenance))
-  const tier2 = photos.filter((e) => isRetroactive(e.provenance))
-  const approved = result.claims.filter((c) => c.allowedCents > 0)
-  const refundLabel = t.refundDueCents >= 0 ? 'Refund due to tenant' : 'Balance beyond the deposit'
+  const items = ws.evidence
+  const photos = items.filter((e) => (e.kind ?? 'photo') === 'photo')
+  const documents = items.filter((e) => (e.kind ?? 'photo') !== 'photo')
+  const tier1 = items.filter((e) => !isRetroactive(e.provenance))
+  const tier2 = items.filter((e) => isRetroactive(e.provenance))
+  const stamped = items.filter((e) => e.timestamp && !e.timestamp.simulated)
+  const supported = result.claims.filter((c) => c.supportedCents > 0)
+  const pending = result.claims.filter((c) => c.pendingCents > 0)
+  const ranged = t.pendingCents > 0
+  const assumptions = new Map<string, string>()
+  for (const c of result.claims) for (const a of c.assumptions) if (a.code !== 'useful_life') assumptions.set(a.code + JSON.stringify(a.values), describeAssumption(a, formatMoney))
 
   return (
     <article
@@ -70,14 +78,14 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
             <BrandMark className="size-8" />
             <div>
               <p className="text-sm font-bold tracking-[-0.02em]">{APP_NAME}</p>
-              <p className="eyebrow">Security deposit settlement packet</p>
+              <p className="eyebrow">Security deposit settlement report</p>
             </div>
           </div>
           <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-right text-[11px]">
             <dt className="text-ink-3">Prepared</dt>
             <dd className="figure text-ink-2">{formatUtc(generatedAtUtc)}</dd>
-            <dt className="text-ink-3">Engine</dt>
-            <dd className="figure text-ink-2">v{result.engineVersion} · fixed rules</dd>
+            <dt className="text-ink-3">Rules</dt>
+            <dd className="figure text-ink-2">{result.rulesVersion}</dd>
           </dl>
         </div>
         <h2 className="mt-6 text-2xl leading-tight font-bold tracking-[-0.025em] sm:text-[28px]">{ws.name}</h2>
@@ -85,15 +93,15 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="border-l border-hairline pl-3">
             <dt className="eyebrow">Tenancy</dt>
-            <dd className="figure mt-0.5 text-sm">{formatDate(ws.lease.startISO)} → {formatDate(ws.lease.endISO)}</dd>
+            <dd className="figure mt-0.5 text-sm">{ws.lease.startISO ? formatDate(ws.lease.startISO) : 'Move-in date not given'} → {formatDate(ws.lease.endISO)}</dd>
           </div>
           <div className="border-l border-hairline pl-3">
             <dt className="eyebrow">Duration</dt>
-            <dd className="figure mt-0.5 text-sm">{result.tenancyMonths} months</dd>
+            <dd className="figure mt-0.5 text-sm">{result.tenancyMonths === null ? 'Unknown' : `${result.tenancyMonths} months`}</dd>
           </div>
           <div className="border-l border-hairline pl-3">
             <dt className="eyebrow">Evidence</dt>
-            <dd className="figure mt-0.5 text-sm">{photos.length} photos · {tier1.length} T1 · {tier2.length} T2</dd>
+            <dd className="figure mt-0.5 text-sm">{photos.length} photos · {documents.length} documents</dd>
           </div>
         </dl>
       </header>
@@ -103,23 +111,39 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
         <table className="mt-2 w-full">
           <tbody className="divide-y divide-hairline">
             <Row label="Security deposit held" value={formatMoney(t.depositCents)} testId="r-deposit" />
-            <Row label="Deductions claimed by landlord" value={formatMoney(t.claimedCents)} testId="r-claimed" />
-            <Row label="Deductions supported by the evidence" value={formatMoney(t.allowedCents)} testId="r-allowed" />
+            <Row label="Deductions claimed by the landlord" value={formatMoney(t.claimedCents)} testId="r-claimed" />
+            <Row label="Supported by what was provided" value={formatMoney(t.supportedCents)} testId="r-supported" />
+            {ranged && <Row label="Waiting for itemized invoices" value={formatMoney(t.pendingCents)} testId="r-pending" tone="text-amber-800" />}
+            <Row label="Not supported by the evidence or stated assumptions" value={formatMoney(t.contestedCents)} testId="r-contested" />
             <Row
-              label={`Disputed${t.pendingItemizationCents > 0 ? ` (incl. ${formatMoney(t.pendingItemizationCents)} awaiting itemized invoices)` : ''}`}
-              value={formatMoney(t.disputedCents)}
-              testId="r-disputed"
+              strong
+              label={ranged ? 'Refund range' : t.refundIfOnlyDocumentedCents >= 0 ? 'Refund' : 'Balance beyond the deposit'}
+              value={ranged ? `${formatMoney(t.refundIfPendingAllowedCents)} to ${formatMoney(t.refundIfOnlyDocumentedCents)}` : formatMoney(Math.abs(t.refundIfOnlyDocumentedCents))}
+              testId="r-refund"
+              tone="text-emerald-700"
             />
-            <Row strong label={refundLabel} value={formatMoney(Math.abs(t.refundDueCents))} testId="r-refund" tone="text-emerald-700" />
           </tbody>
         </table>
+        {ranged && (
+          <p className="mt-2 text-xs text-ink-3">The lower figure assumes every charge waiting for an invoice is later documented and kept. The higher figure counts only what is documented now.</p>
+        )}
       </section>
 
       <section aria-labelledby="r-evidence" className="print-avoid-break mt-8">
-        <h3 id="r-evidence" className="eyebrow">2 · How the photos are proven</h3>
-        <p className="mt-2 text-sm leading-relaxed text-ink-2">
-          Every photo has a SHA-256 fingerprint computed in the browser; change one pixel and the fingerprint changes. Of {photos.length} photos, {tier1.length} {tier1.length === 1 ? 'is a live capture' : 'are live captures'} (Tier 1: timestamped by an RFC 3161 time authority, or linked into a hash chain where marked) and {tier2.length} {tier2.length === 1 ? 'is a retroactive import' : 'are retroactive imports'} (Tier 2: dated by the photo&apos;s own EXIF metadata or by the tenant, so self-reported and not independently timestamped).
-        </p>
+        <h3 id="r-evidence" className="eyebrow">2 · What the evidence does and does not show</h3>
+        <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-ink-2">
+          <li>Every file has a SHA-256 fingerprint computed on the tenant's device. Any change to the file changes the fingerprint.</li>
+          <li>
+            {tier1.length} {tier1.length === 1 ? 'item was' : 'items were'} captured live in the app. {tier2.length} {tier2.length === 1 ? 'was' : 'were'} imported afterwards and {tier2.length === 1 ? 'is' : 'are'} labelled “{PROVENANCE_LABELS.retro_exif}”: {tier2.length === 1 ? 'its date comes' : 'their dates come'} from the file's metadata or from the tenant.
+          </li>
+          <li>
+            {stamped.length > 0
+              ? `${stamped.length} ${stamped.length === 1 ? 'item has' : 'items have'} an RFC 3161 timestamp from an independent authority.`
+              : 'No item in this report has an independent RFC 3161 timestamp that can be checked, so the dates shown are reported dates.'}{' '}
+            A timestamp shows the exact file existed by that time. It does not show when or where a photo was taken, or who took it.
+          </li>
+          <li>The evidence bundle exported with this report can be checked without {APP_NAME}; see its verify.txt.</li>
+        </ul>
       </section>
 
       <section aria-labelledby="r-claims" className="mt-8">
@@ -128,6 +152,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
           {result.claims.map((r, i) => {
             const claim = ws.claims.find((c) => c.id === r.claimId)
             const { before, after } = claim ? pairFor(claim, r, ws.evidence) : {}
+            const required = r.missing.filter((m) => m.required)
             return (
               <li key={r.claimId} className="print-avoid-break rounded-lg border border-hairline p-3.5 sm:p-4" data-testid="report-claim">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -138,16 +163,22 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
                   <span className="figure text-sm font-medium whitespace-nowrap">{formatMoney(r.claimedCents)} claimed</span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <OutcomeBadge outcome={r.outcome} />
+                  <StatusBadge assessment={r} />
                   <span className="text-xs text-ink-3">
-                    Supported <span className="figure text-ink">{formatMoney(r.allowedCents)}</span> · Disputed <span className="figure text-ink">{formatMoney(r.disputedCents)}</span>
+                    Supported <span className="figure text-ink">{formatMoney(r.supportedCents)}</span>
+                    {r.pendingCents > 0 && <> · Waiting <span className="figure text-ink">{formatMoney(r.pendingCents)}</span></>}
+                    {' '}· Not supported <span className="figure text-ink">{formatMoney(r.contestedCents)}</span>
                   </span>
                 </div>
-                <ul className="mt-2 grid gap-0.5 text-sm text-ink-2">
-                  {r.reasons.filter((x) => x.code !== 'invoice_not_required').map((x) => (
-                    <li key={x.code + x.text} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-ink-3" aria-hidden /><span className="min-w-0">{x.text}</span></li>
+                <p className="mt-2 text-sm text-ink-2">{explain(r, formatMoney)}</p>
+                {required.length > 0 && (
+                  <p className="mt-1 text-sm text-amber-900">Needed: {required.map((m) => MISSING_TEXT[m.code].toLowerCase()).join('; ')}.</p>
+                )}
+                <ol className="mt-2 grid gap-0.5 border-l border-hairline pl-3">
+                  {r.steps.map((s, k) => (
+                    <li key={s.code + k} className="figure text-[11.5px] text-ink-3">{describeStep(s, formatMoney)}</li>
                   ))}
-                </ul>
+                </ol>
                 {(before || after) && (
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <PhotoProof item={before} label="Move-in" />
@@ -161,29 +192,41 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-final" className="print-avoid-break mt-8">
-        <h3 id="r-final" className="eyebrow">4 · Itemized refund calculation</h3>
+        <h3 id="r-final" className="eyebrow">4 · Refund calculation</h3>
         <table className="mt-2 w-full">
           <tbody className="divide-y divide-hairline">
             <Row label="Security deposit" value={formatMoney(t.depositCents)} />
-            {approved.map((c) => (
-              <Row key={c.claimId} label={`Less: ${c.description}${c.outcome === 'approved_reduced' ? ' (after depreciation)' : ''}`} value={`−${formatMoney(c.allowedCents)}`} tone="text-ink-2" />
+            {supported.map((c) => (
+              <Row key={c.claimId} label={`Less: ${c.description}${c.flags.includes('age_reduction_applied') ? ' (after age adjustment)' : ''}`} value={`−${formatMoney(c.supportedCents)}`} tone="text-ink-2" />
             ))}
-            {approved.length === 0 && <Row label="Less: supported deductions" value={formatMoney(0)} />}
-            <Row strong label={t.refundDueCents >= 0 ? 'Refund due' : 'Balance beyond the deposit'} value={formatMoney(Math.abs(t.refundDueCents))} testId="r-final-refund" tone="text-emerald-700" />
+            {supported.length === 0 && <Row label="Less: supported deductions" value={formatMoney(0)} />}
+            <Row strong label="Refund if only documented charges are kept" value={formatMoney(t.refundIfOnlyDocumentedCents)} testId="r-final-refund" tone="text-emerald-700" />
+            {pending.map((c) => (
+              <Row key={c.claimId} label={`Less, if documented: ${c.description}`} value={`−${formatMoney(c.pendingCents)}`} tone="text-amber-800" />
+            ))}
+            {ranged && <Row strong label="Refund if every pending charge is documented and kept" value={formatMoney(t.refundIfPendingAllowedCents)} testId="r-final-refund-low" />}
           </tbody>
         </table>
-        {t.pendingItemizationCents > 0 && (
-          <p className="mt-2 text-xs text-ink-3">If itemized invoices arrive for the {formatMoney(t.pendingItemizationCents)} still awaiting them, those charges will be reviewed and this figure may change.</p>
-        )}
+      </section>
+
+      <section aria-labelledby="r-assumptions" className="print-avoid-break mt-8">
+        <h3 id="r-assumptions" className="eyebrow">5 · Assumptions</h3>
+        <ul className="mt-2 grid gap-1 text-sm text-ink-2">
+          {[...assumptions.values()].map((text) => <li key={text}>{text}</li>)}
+          <li>
+            Useful lives used for age adjustments:{' '}
+            {Object.entries(ws.config.usefulLifeMonths).map(([k, v]) => `${CATEGORY_LABELS[k as keyof typeof CATEGORY_LABELS].toLowerCase()} ${v} months`).join(', ')}. These are common rules of thumb, not statute.
+          </li>
+        </ul>
       </section>
 
       <section aria-labelledby="r-message" className="print-avoid-break mt-8">
-        <h3 id="r-message" className="eyebrow">5 · Proposed message to the landlord</h3>
+        <h3 id="r-message" className="eyebrow">6 · Proposed message to the landlord</h3>
         <pre className="mt-2 rounded-lg border border-hairline bg-paper p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2" data-testid="report-message">{proposal.body}</pre>
       </section>
 
       <footer className="mt-10 grid grid-cols-1 gap-6 border-t border-hairline pt-5 text-xs text-ink-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-        <p>{ws.disclaimer} This report is arithmetic over the evidence the tenant supplied. It is not legal advice, and deposit rules vary by jurisdiction.</p>
+        <p>{ws.disclaimer} This report is arithmetic over the evidence the tenant supplied and the assumptions listed above. It is not legal advice, it does not predict any outcome, and deposit rules vary by jurisdiction.</p>
         <div className="self-end">
           <div className="h-8 border-b border-ink-3" />
           <p className="mt-1">Tenant signature &amp; date</p>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { runAudit } from '../audit'
+import { assessmentInputFrom, runAssessment } from '../audit/v2'
 import { sha256HexOfText } from '../hash'
 import { PROVENANCE_LABELS, isRetroactive } from '../provenance'
 import { DEMO_ASSETS } from './assets.generated'
@@ -72,27 +73,33 @@ describe('demo workspace seed', () => {
     }
   })
 
-  it('produces every audit outcome once with the expected figures', () => {
-    const result = runAudit(demoAuditInput(ws))
+  it('produces every assessment status with the expected figures and a refund range', () => {
+    const result = runAssessment(assessmentInputFrom(ws))
     expect(result.tenancyMonths).toBe(24)
-    expect(Object.fromEntries(result.claims.map((c) => [c.claimId, [c.outcome, c.allowedCents]]))).toEqual({
-      'claim-paint': ['disputed_unitemized', 0],
-      'claim-blinds': ['disputed_wear_and_tear', 0],
-      'claim-counter': ['disputed_preexisting', 0],
-      'claim-flooring': ['approved_reduced', 900_000],
-      'claim-cleaning': ['disputed_unitemized', 0],
-      'claim-towel-rail': ['approved', 255_000],
+    expect(Object.fromEntries(result.claims.map((c) => [c.claimId, [c.status, c.supportedCents, c.pendingCents]]))).toEqual({
+      'claim-paint': ['documentation_pending', 0, 600_000],
+      'claim-blinds': ['not_supported_by_age_assumption', 0, 0],
+      'claim-counter': ['contradicted_by_move_in_evidence', 0, 0],
+      'claim-flooring': ['documented', 900_000, 0],
+      'claim-cleaning': ['documentation_pending', 0, 750_000],
+      'claim-towel-rail': ['documented', 255_000, 0],
     })
-    expect(result.totals).toMatchObject({
+    expect(result.totals).toEqual({
       depositCents: 12_000_000,
       claimedCents: 5_565_000,
-      allowedCents: 1_155_000,
-      disputedCents: 4_410_000,
-      pendingItemizationCents: 2_550_000,
-      refundDueCents: 10_845_000,
+      supportedCents: 1_155_000,
+      pendingCents: 1_350_000,
+      contestedCents: 3_060_000,
+      refundIfPendingAllowedCents: 9_495_000,
+      refundIfOnlyDocumentedCents: 10_845_000,
     })
   })
 
+  it('v1 (frozen) still gives its original figures for the same demo', () => {
+    const result = runAudit(demoAuditInput(ws))
+    expect(result.totals.refundDueCents).toBe(10_845_000)
+    expect(result.totals.pendingItemizationCents).toBe(2_550_000)
+  })
   it('returns an independent copy each time', () => {
     const a = getDemoWorkspace()
     const b = getDemoWorkspace()

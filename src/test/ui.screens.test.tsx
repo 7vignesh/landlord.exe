@@ -88,26 +88,44 @@ describe('baseline screen', () => {
 })
 
 describe('audit screen', () => {
-  it('shows the four totals and a badge for every outcome', async () => {
+  it('shows the totals, the refund range, and a status for every assessment', async () => {
     renderApp(`${DEMO}/audit`)
     const bar = await screen.findByTestId('summary-bar')
     const text = (id: string) => within(bar).getByTestId(id).textContent!.replace(/\s/g, '')
     expect(text('stat-deposit')).toBe('₹1,20,000')
     expect(text('stat-claimed')).toBe('₹55,650')
-    expect(text('stat-disputed')).toBe('₹44,100')
-    expect(text('stat-refund')).toBe('₹1,08,450')
+    expect(text('stat-supported')).toBe('₹11,550')
+    expect(text('stat-refund-low')).toBe('₹94,950')
+    expect(text('stat-refund-high')).toBe('₹1,08,450')
+    expect(bar.textContent).toContain('waiting for itemized invoices')
     const cards = screen.getAllByTestId('claim-card')
-    expect(cards.map((c) => c.getAttribute('data-outcome')).sort()).toEqual([
-      'approved',
-      'approved_reduced',
-      'disputed_preexisting',
-      'disputed_unitemized',
-      'disputed_unitemized',
-      'disputed_wear_and_tear',
+    expect(cards.map((c) => c.getAttribute('data-status')).sort()).toEqual([
+      'contradicted_by_move_in_evidence',
+      'documentation_pending',
+      'documentation_pending',
+      'documented',
+      'documented',
+      'not_supported_by_age_assumption',
     ])
-    for (const label of ['Disputed: Pre-Existing Defect', 'Disputed: Normal Wear & Tear', 'Disputed: Missing Itemized Invoice']) {
+    for (const label of ['Move-in record shows this already', 'Past its assumed useful life', 'Waiting for an itemized invoice', 'Supported after an age adjustment']) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0)
     }
+    // No verdict language anywhere on the screen.
+    expect(document.body.textContent).not.toMatch(/verdict|Approved|Disputed:/)
+  })
+
+  it('shows missing evidence on the charge it affects, and how each figure was worked out', async () => {
+    renderApp(`${DEMO}/audit`)
+    const paint = (await screen.findAllByTestId('claim-card')).find((c) => c.textContent!.includes('Repainting living room and bedroom'))!
+    expect(within(paint).getByTestId('claim-missing').textContent).toContain('The invoice or receipt number for this charge')
+    const steps = within(paint).getByTestId('claim-steps').textContent!
+    expect(steps).toContain('Age adjustment')
+    expect(steps).toContain('Waiting for documents')
+    const counter = screen.getAllByTestId('claim-card').find((c) => c.textContent!.includes('countertop burn'))!
+    expect(within(counter).queryByTestId('claim-missing')).toBeNull()
+    // Optional prompts are labelled as such and do not change any figure.
+    const towel = screen.getAllByTestId('claim-card').find((c) => c.textContent!.includes('towel rail'))!
+    expect(within(towel).getByTestId('claim-missing').textContent).toContain('optional; does not change the figures')
   })
 
   it('recomputes the totals as soon as a claim is added', async () => {
@@ -119,7 +137,9 @@ describe('audit screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add claim and audit' }))
     expect(await screen.findByText('Door lock')).toBeTruthy()
     expect(screen.getByTestId('stat-claimed').textContent!.replace(/\s/g, '')).toBe('₹56,250')
-    expect(screen.getByTestId('stat-refund').textContent!.replace(/\s/g, '')).toBe('₹1,07,850')
+    expect(screen.getByTestId('stat-supported').textContent!.replace(/\s/g, '')).toBe('₹12,150')
+    expect(screen.getByTestId('stat-refund-high').textContent!.replace(/\s/g, '')).toBe('₹1,07,850')
+    expect(screen.getByTestId('stat-refund-low').textContent!.replace(/\s/g, '')).toBe('₹94,350')
   })
 
   it('rejects a claim with no amount instead of saving it', async () => {
@@ -131,10 +151,10 @@ describe('audit screen', () => {
     expect(screen.queryByText('Mystery fee')).toBeNull()
   })
 
-  it('generates a polite itemization request for the unitemized painting claim', async () => {
+  it('generates a polite itemization request for the painting charge that is waiting for an invoice', async () => {
     renderApp(`${DEMO}/audit`)
     const paint = (await screen.findAllByTestId('claim-card')).find((c) => c.textContent!.includes('Repainting living room and bedroom'))!
-    await userEvent.click(within(paint).getByRole('button', { name: 'Request Itemization' }))
+    await userEvent.click(within(paint).getByRole('button', { name: 'Request itemization' }))
     const message = ((await screen.findByTestId('itemization-message')) as HTMLTextAreaElement).value
     expect(message).toContain('Repainting living room and bedroom (₹18,000)')
     expect(message).toContain('a copy of the invoice or receipt')
@@ -165,12 +185,16 @@ describe('report', () => {
     renderApp(`${DEMO}/report`)
     const report = await screen.findByTestId('report')
     expect(within(report).getAllByTestId('report-claim')).toHaveLength(6)
-    expect(within(report).getByTestId('r-refund').textContent).toBe('₹1,08,450')
+    expect(within(report).getByTestId('r-refund').textContent).toBe('₹94,950 to ₹1,08,450')
     expect(within(report).getByTestId('r-final-refund').textContent).toBe('₹1,08,450')
+    expect(within(report).getByTestId('r-final-refund-low').textContent).toBe('₹94,950')
     expect(report.textContent).toMatch(/HP-[0-9A-F]{10}/)
     expect(report.textContent).toContain('not legal advice')
-    expect(report.textContent).toContain('Retroactive / Self-Reported EXIF'.slice(0, 13)) // Tier 2 wording is present in the evidence summary
-    expect(within(report).getByTestId('report-message').textContent).toContain('subject to the invoices above')
+    expect(report.textContent).toContain('Retroactive / Self-Reported EXIF')
+    expect(report.textContent).toContain('does not show when or where a photo was taken')
+    expect(report.textContent).toContain('assessment-2.0.0')
+    expect(report.textContent).not.toMatch(/verdict/i)
+    expect(within(report).getByTestId('report-message').textContent).toContain('If matching invoices arrive for every charge above')
   })
 
   it('shows before and after photos with their hashes for the pre-existing claim', async () => {

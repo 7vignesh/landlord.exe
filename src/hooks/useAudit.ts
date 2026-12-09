@@ -1,29 +1,34 @@
 import { useMemo } from 'react'
-import { AuditInputError, runAudit, type AuditResult } from '@/lib/audit'
-import type { BaselineItem } from '@/lib/audit'
+import { AuditInputError } from '@/lib/audit'
+import { assessmentInputFrom, runAssessment, type AssessmentInput, type AssessmentResult } from '@/lib/audit/v2'
 import type { WorkspaceView } from '@/lib/repo'
 
-export interface AuditState {
-  result: AuditResult | null
+export interface AssessmentState {
+  input: AssessmentInput | null
+  result: AssessmentResult | null
   error: string | null
 }
 
-export function baselineOf(ws: WorkspaceView): BaselineItem[] {
-  return ws.evidence
-    .filter((e) => e.phase === 'move_in')
-    .map((e) => ({ id: e.id, roomId: e.roomId, tags: e.tags, note: e.note, provenance: e.provenance }))
+/** The exact engine input for a workspace. The same function feeds the screen, the report and the exported bundle. */
+export function assessmentInputOf(ws: WorkspaceView): AssessmentInput {
+  return assessmentInputFrom({
+    lease: ws.lease,
+    config: ws.config,
+    claims: ws.claims,
+    evidence: ws.evidence.map((e) => ({ id: e.id, kind: e.kind, roomId: e.roomId || null, phase: e.phase, tags: e.tags, provenance: e.provenance })),
+  })
 }
 
-/** Runs the deterministic audit engine whenever the claims, lease or baseline change. */
-export function useAudit(ws: WorkspaceView): AuditState {
-  return useMemo(() => {
-    try {
-      return {
-        result: runAudit({ lease: ws.lease, baseline: baselineOf(ws), claims: ws.claims, config: ws.config }),
-        error: null,
-      }
-    } catch (e) {
-      return { result: null, error: e instanceof AuditInputError ? e.message : 'The audit could not run.' }
-    }
-  }, [ws])
+export function assess(ws: WorkspaceView): AssessmentState {
+  try {
+    const input = assessmentInputOf(ws)
+    return { input, result: runAssessment(input), error: null }
+  } catch (e) {
+    return { input: null, result: null, error: e instanceof AuditInputError ? e.message : 'The assessment could not run.' }
+  }
+}
+
+/** Runs the deterministic assessment whenever the claims, dates or evidence change. */
+export function useAssessment(ws: WorkspaceView): AssessmentState {
+  return useMemo(() => assess(ws), [ws])
 }

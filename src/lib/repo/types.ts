@@ -1,4 +1,5 @@
 import type { AuditConfig, Claim, Lease } from '../audit/types'
+import type { EvidenceKind } from '../audit/v2/types'
 import type { ChainRow } from '../hash'
 import type { Provenance } from '../provenance'
 import type { ShareEvent } from '../share'
@@ -23,6 +24,8 @@ export interface TimestampView {
 
 export interface EvidenceView {
   id: string
+  /** What the file is. Photos when absent (older rows and the demo). */
+  kind?: EvidenceKind
   roomId: string
   phase: 'move_in' | 'move_out'
   baselineItemId?: string

@@ -111,8 +111,8 @@ export async function expectImagesLoaded(page: Page, selector: string): Promise<
   return page.$$eval(selector, (imgs) => imgs.length)
 }
 
-/** Reads the four ledger figures with whitespace removed. */
+/** Reads the ledger figures with whitespace removed. efund is one figure, or a range written ₹x to₹y without spaces. */
 export async function ledger(page: Page) {
   const read = async (id: string) => (await page.getByTestId(id).innerText()).replace(/\s/g, '')
-  return { deposit: await read('stat-deposit'), claimed: await read('stat-claimed'), disputed: await read('stat-disputed'), refund: await read('stat-refund') }
+  return { deposit: await read('stat-deposit'), claimed: await read('stat-claimed'), supported: await read('stat-supported'), refund: await read('stat-refund') }
 }
