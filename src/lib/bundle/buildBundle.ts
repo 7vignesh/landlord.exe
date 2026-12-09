@@ -14,6 +14,7 @@ import { sha256Hex } from '../hash'
 import type { WorkspaceRepository, WorkspaceView } from '../repo/types'
 import { SAMPLE_BUNDLES } from '../trustAnchors'
 import { requestTimestamp, timestampingAvailable } from '../tsa/client'
+import { DEFAULT_ZIP_LIMITS } from '../verify/zip'
 import { assembleWithInstructions } from './assemble'
 import { bundleInputFrom, packetItems, type FetchedFile } from './fromWorkspace'
 import { BUNDLE_GENERATOR_VERSION } from './version'
@@ -29,6 +30,9 @@ export interface ExportedBundle {
   differsFromWorkspace: boolean
   itemCount: number
 }
+
+/** Evidence bytes a bundle may hold: the verifier's archive limit less 8 MB for the manifest, tokens, report and ZIP headers. */
+export const MAX_EXPORT_EVIDENCE_BYTES = DEFAULT_ZIP_LIMITS.maxArchiveBytes - 8 * 1024 * 1024
 
 export class ExportError extends Error {
   constructor(message: string) {
@@ -53,6 +57,11 @@ export async function exportBundle(args: {
   }
 
   const items = packetItems(ws)
+  // Refuse before downloading anything if the archive would exceed what the verifier accepts (the sum is a lower bound).
+  const evidenceBytes = items.reduce((n, e) => n + e.bytes, 0)
+  if (evidenceBytes > MAX_EXPORT_EVIDENCE_BYTES) {
+    throw new ExportError(`The selected files add up to ${Math.round(evidenceBytes / 1024 / 1024)} MB, more than the ${MAX_EXPORT_EVIDENCE_BYTES / 1024 / 1024} MB a bundle can hold and still be verified. Leave some documents or photos out of the packet and try again.`)
+  }
   progress('Getting download links…')
   const urls = await repo.downloadUrls()
   const files = new Map<string, FetchedFile>()

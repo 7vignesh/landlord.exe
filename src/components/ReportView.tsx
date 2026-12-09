@@ -124,6 +124,9 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
             />
           </tbody>
         </table>
+        {t.refundIfPendingAllowedCents < 0 && (
+          <p className="mt-2 text-xs text-ink-3" data-testid="r-negative-note">A negative figure is the balance the charges would leave beyond the deposit in that scenario. It is arithmetic over the entries in this report, not an amount anyone is legally owed.</p>
+        )}
         {ranged && (
           <p className="mt-2 text-xs text-ink-3">The lower figure assumes every charge waiting for an invoice is later documented and kept. The higher figure counts only what is documented now.</p>
         )}

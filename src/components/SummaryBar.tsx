@@ -52,7 +52,7 @@ export function SummaryBar({ totals }: { totals: AssessmentTotals }) {
               <span className="figure text-amber-800">{formatMoney(totals.pendingCents)}</span> is waiting for itemized invoices. The lower figure assumes all of it is documented and kept; the higher figure counts only what is documented now.
             </p>
           )}
-          {high < 0 && <p className="w-full text-xs text-rose-700">The supported charges are more than the deposit.</p>}
+          {(low < 0 || high < 0) && <p className="w-full text-xs text-rose-700" data-testid="negative-note">A negative figure means the charges in this scenario add up to more than the deposit. It is arithmetic over the entries here, not an amount anyone is legally owed.</p>}
         </div>
       </div>
     </div>

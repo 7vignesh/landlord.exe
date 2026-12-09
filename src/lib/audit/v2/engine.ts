@@ -11,7 +11,7 @@
  * refund RANGE. Unknown move-in dates skip the age step instead of guessing. Every number has a step and
  * every rule a stated assumption. This is arithmetic over supplied evidence, not legal advice.
  */
-import { AuditInputError, isBefore, wholeMonthsBetween } from '../dates'
+import { AuditInputError, isBefore, parseIsoDate, wholeMonthsBetween } from '../dates'
 import { depreciatedCents } from '../engine'
 import {
   ENGINE_VERSION,
@@ -34,7 +34,13 @@ import {
 
 const CATEGORIES = ['painting', 'carpet', 'flooring', 'appliance', 'blinds', 'cleaning', 'repair', 'other'] as const
 const KINDS = ['photo', 'agreement', 'receipt', 'invoice', 'deduction_statement', 'correspondence', 'inspection_report', 'other_document'] as const
-const DATE = /^\d{4}-\d{2}-\d{2}$/
+/**
+ * Largest amount accepted for any single figure: 10,000,000,000.00 in the currency's main unit. With at most
+ * MAX_CLAIMS claims, every sum stays far below Number.MAX_SAFE_INTEGER, so integer cents stay exact.
+ */
+export const MAX_CENTS = 1_000_000_000_000
+export const MAX_CLAIMS = 1000
+const MAX_LIFE_MONTHS = 1200
 
 export function runAssessment(input: AssessmentInput): AssessmentResult {
   validate(input)
@@ -173,7 +179,7 @@ function totals(depositCents: number, claims: readonly ClaimAssessment[]): Asses
 // ---- Validation ---------------------------------------------------------------------------------------
 
 function cents(v: unknown, what: string, min: number): void {
-  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min) throw new AuditInputError(`${what} must be a whole number of cents of at least ${min}.`)
+  if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < min || v > MAX_CENTS) throw new AuditInputError(`${what} must be a whole number of cents between ${min} and ${MAX_CENTS}.`)
 }
 function text(v: unknown, what: string, max: number, nullable = false): void {
   if (nullable && v === null) return
@@ -188,12 +194,13 @@ export function validate(input: AssessmentInput): void {
   if (typeof c.applyDepreciation !== 'boolean') throw new AuditInputError('config.applyDepreciation must be true or false.')
   for (const [category, life] of Object.entries(c.usefulLifeMonths)) {
     if (!(CATEGORIES as readonly string[]).includes(category)) throw new AuditInputError(`Unknown category ${category}.`)
-    if (!Number.isSafeInteger(life) || (life as number) < 1) throw new AuditInputError(`config.usefulLifeMonths.${category} must be a whole number of months of at least 1.`)
+    if (!Number.isSafeInteger(life) || (life as number) < 1 || (life as number) > MAX_LIFE_MONTHS) throw new AuditInputError(`config.usefulLifeMonths.${category} must be a whole number of months between 1 and ${MAX_LIFE_MONTHS}.`)
   }
   cents(input.lease.depositCents, 'lease.depositCents', 0)
-  if (!DATE.test(input.lease.endISO)) throw new AuditInputError('lease.endISO must be a date (YYYY-MM-DD).')
+  // Real calendar dates only (2025-99-99 is refused), whether or not a move-in date is known.
+  parseIsoDate(input.lease.endISO)
   if (input.lease.startISO !== null) {
-    if (!DATE.test(input.lease.startISO)) throw new AuditInputError('lease.startISO must be a date (YYYY-MM-DD) or null.')
+    parseIsoDate(input.lease.startISO)
     if (isBefore(input.lease.endISO, input.lease.startISO)) throw new AuditInputError('The move-out date is before the move-in date.')
   }
   const ids = new Set<string>()
@@ -204,6 +211,7 @@ export function validate(input: AssessmentInput): void {
     if (!(KINDS as readonly string[]).includes(e.kind)) throw new AuditInputError(`Unknown evidence kind ${e.kind}.`)
     if (e.tier !== 1 && e.tier !== 2) throw new AuditInputError('Evidence tier must be 1 or 2.')
   }
+  if (input.claims.length > MAX_CLAIMS) throw new AuditInputError(`A calculation takes at most ${MAX_CLAIMS} charges.`)
   const claimIds = new Set<string>()
   for (const k of input.claims) {
     text(k.id, 'claim id', 100)
@@ -213,7 +221,7 @@ export function validate(input: AssessmentInput): void {
     if (!(CATEGORIES as readonly string[]).includes(k.category)) throw new AuditInputError(`claim ${k.id} has an unknown category.`)
     cents(k.amountCents, `claim ${k.id} amountCents`, 1)
     if (k.invoiceTotalCents !== null) cents(k.invoiceTotalCents, `claim ${k.id} invoiceTotalCents`, 0)
-    if (!Number.isSafeInteger(k.ageAtMoveInMonths) || k.ageAtMoveInMonths < 0) throw new AuditInputError(`claim ${k.id} ageAtMoveInMonths must be a whole number of at least 0.`)
+    if (!Number.isSafeInteger(k.ageAtMoveInMonths) || k.ageAtMoveInMonths < 0 || k.ageAtMoveInMonths > 12000) throw new AuditInputError(`claim ${k.id} ageAtMoveInMonths must be a whole number of at least 0.`)
     text(k.defectTag, `claim ${k.id} defectTag`, 100, true)
     text(k.invoiceRef, `claim ${k.id} invoiceRef`, 200, true)
     for (const ref of [k.roomId, k.baselineItemId, k.moveOutItemId, k.invoiceItemId]) text(ref, `claim ${k.id} reference`, 100, true)

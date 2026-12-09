@@ -46,8 +46,8 @@ export function runAudit(input: AuditInput): AuditResult {
 /** Value of `costCents` after depreciating over `lifeMonths`, rounded half up to the cent. */
 export function depreciatedCents(costCents: Cents, lifeMonths: number, ageMonths: number): Cents {
   const remaining = Math.max(0, lifeMonths - ageMonths)
-  // floor((2 * cost * remaining + life) / (2 * life)) is round-half-up in integer arithmetic.
-  return Math.floor((2 * costCents * remaining + lifeMonths) / (2 * lifeMonths))
+  // floor((2 * cost * remaining + life) / (2 * life)) is round-half-up. BigInt keeps it exact at any size a Number can hold.
+  return Number((2n * BigInt(costCents) * BigInt(remaining) + BigInt(lifeMonths)) / (2n * BigInt(lifeMonths)))
 }
 
 function auditClaim(
