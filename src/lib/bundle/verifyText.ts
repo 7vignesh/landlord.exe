@@ -1,3 +1,4 @@
+import { PROVENANCE_LABELS } from '../provenance'
 import type { BundleManifest } from '../verify/manifest'
 
 /** Where the demonstration root is published, for checking the sample bundles. */
@@ -61,7 +62,7 @@ export function buildVerifyText(manifest: BundleManifest, options: { demonstrati
     '',
     '- A valid timestamp shows that an exact file existed by that time. It does not show when or where a photo',
     '  was taken, who took it, or that it is unedited.',
-    '- Items labelled "Retroactive / Self-Reported" have dates that come from the photo\'s metadata or the tenant.',
+    `- Items labelled "${PROVENANCE_LABELS.retro_exif}" or "${PROVENANCE_LABELS.retro_manual}" have dates that come from the photo's metadata or the tenant.`,
     '  Items marked "hash chain" are ordered within the tenant\'s own records, with no outside time.',
     '- Certificate revocation is not checked by the commands above.',
     `- The settlement figures in audit/ were produced by calculation rules "${manifest.audit.rulesVersion}". They are`,
