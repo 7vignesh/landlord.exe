@@ -19,7 +19,11 @@ Bucket: `cleardeposit-evidence-<account>-us-east-1` (Amplify integration `cleard
 | Preview environment | Exists, has no backend branch | No preview database: destructive and migration tests run locally only |
 | Credentials used | Current CLI session is the account root user | Recommend an IAM user or role for routine work |
 
-## Target configuration (prepared, not applied)
+## Applied 2026-12-10 (authorized)
+
+Previous state saved in `ops/s3/previous-lifecycle.json` and `ops/s3/previous-cors.json` (the 30-day whole-bucket expiry rule; origins `localhost:5173` and `https://*.amplifyapp.com`). Bucket had 0 objects. Applied `ops/s3/lifecycle.json` and `ops/s3/cors.json`; encryption (AES256), public access block (all four) and the TLS-deny policy were not touched. `node scripts/check-bucket-posture.mjs` then printed OK (`ops/s3/posture-after-apply.txt`). The AWS CLI rejects `TransitionDefaultMinimumObjectSize` in the request file, so it was removed from `lifecycle.json`; S3 keeps its default.
+
+## Target configuration (now applied)
 
 - `ops/s3/lifecycle.json`: no expiration anywhere; abort incomplete multipart uploads after 1 day. A `tmp/` expiry is reserved for the day an upload staging prefix exists. None exists today.
 - `ops/s3/cors.json`: localhost dev, the production origin, and per-deployment URLs (`https://<id>--handoverproof.amplify.app`). No broad `*.amplify.app` wildcard (it would match other customers' apps).
@@ -34,7 +38,7 @@ Retention classes:
 | Demo artifacts | none in S3 (demo is static and in-browser) | none |
 | Exported bundles | browser only | not applicable |
 
-## Commands to apply (REQUIRES SEPARATE APPROVAL; they modify production)
+## Commands used (historical)
 
 ```powershell
 $b = "cleardeposit-evidence-<account>-us-east-1"

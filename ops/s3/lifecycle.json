@@ -1,5 +1,4 @@
 {
-  "TransitionDefaultMinimumObjectSize": "all_storage_classes_128K",
   "Rules": [
     {
       "ID": "abort-incomplete-multipart-after-1-day",
