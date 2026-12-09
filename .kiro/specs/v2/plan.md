@@ -1,6 +1,19 @@
 # ClearDeposit V2 plan (review draft)
 
-Status: PLAN ONLY. Nothing here has been implemented, deployed, pushed or applied to AWS.
+Status: APPROVED AND IN PROGRESS (2026-12-09). Progress is tracked in `tasks.md`. Nothing has been deployed, pushed or changed in AWS.
+
+## Approved decisions (2026-12-09)
+
+- D1 Sharing wording replaced; acknowledgement is bound to a snapshot digest; nothing implies delivery or identity.
+- D2 Retroactive photos and documents are timestamped at import when a provider is configured; reported dates stay separate.
+- D3 PKI.js for CMS and certificates, Web Crypto for hashing, OpenSSL as the independent test reference. Timestamp-specific checks are implemented explicitly; trust anchors are configured independently.
+- D4 Outcomes become evidence assessments and settlement ranges; audit runs persist inputs, configuration, assumptions and rules version.
+- D5 `.gitattributes` with LF normalization.
+- D6 Product name ClearDeposit everywhere user-facing; Amplify and S3 identifiers unchanged.
+- Scope frozen: no CLI, no checklist dashboard, no negotiation suggestions, no new AWS services.
+- Timestamp providers: permission for evidence timestamping is not established for DigiCert or Sectigo (`docs/ops/tsa-terms.md`). The provider is operator-configured with no default.
+
+Sections below are the original review draft, kept for the reasoning. Where they differ from `tasks.md`, `tasks.md` wins.
 Basis: the repository at `<repo>` on 2026-12-09 (HEAD `a779153`, 12 modified and 6 untracked files). No handoff summary was supplied, so every statement below comes from the code, logs and specs. Items I could not confirm from the repo are marked UNVERIFIED.
 
 Companion drafts: `requirements.md`, `design.md`, `tasks.md` in this folder.

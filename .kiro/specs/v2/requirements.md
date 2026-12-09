@@ -1,4 +1,4 @@
-# Requirements: ClearDeposit V2 (draft)
+# Requirements: ClearDeposit V2 (approved 2026-12-09)
 
 Extends `.kiro/specs/mvp/requirements.md`. Where a V2 requirement conflicts with an MVP requirement, the V2 requirement wins once approved, and the MVP text is updated in the same commit. Conflicts are listed at the end.
 
@@ -44,7 +44,7 @@ Product statement: a tenant-first record of rental evidence, with transparent ar
 4. The system SHALL NOT claim that an RFC 3161 timestamp proves when a photograph was taken, where it was taken, or that it is unedited. Timestamp text SHALL read "this exact file existed by <time>".
 5. Tier labels SHALL come only from `src/lib/provenance.ts`. Tier 2 items SHALL keep the label `Retroactive / Self-Reported EXIF` (or the manual-date constant) regardless of any timestamp attribute they carry.
 6. Documents SHALL NOT be included in landlord shares or exports until the tenant ticks "include in packet". The export screen SHALL list every file that will be included.
-7. A deterministic evidence coverage checklist SHALL report, for each expected document or evidence area, `present`, `missing` or `not applicable`, the evidence items that satisfy it, and a plain-language note on why it matters. It SHALL show counts only. It SHALL NOT compute a percentage, score or likelihood of recovery.
+7. Missing evidence SHALL be shown in context, on the claim it affects (for example "no invoice for this charge"). There SHALL be no separate checklist dashboard, percentage, score or likelihood of recovery.
 8. WHEN the user exports THEN the screen SHALL warn that original files keep their embedded metadata (for example GPS and device), because changing it would change the hash.
 
 ## R4 Claim accountability
@@ -79,7 +79,7 @@ Product statement: a tenant-first record of rental evidence, with transparent ar
 10. The result SHALL distinguish for each item: externally timestamped and verified; externally timestamped but unverifiable (for example unknown root); hash-chain only; self-reported; none.
 11. Every result SHALL list limitations: revocation not checked; trust list version and date; a timestamp does not prove capture date or place.
 12. The verifier SHALL reject, without crashing or unbounded memory: path traversal, absolute and drive-letter names, duplicate and case-colliding names, oversized archives and entries, over 1,000 entries, local/central header mismatch, ZIP64, encryption, data descriptors, overlapping entries, trailing data, forged tokens, modified manifests, missing files, unknown roots and malformed ASN.1.
-13. The CLI SHALL accept a ZIP or an unpacked folder, print a plain-text or JSON result, and use exit codes: 0 intact, anchored and reproduced; 1 tampered or mismatch; 2 indeterminate, unanchored or not reproducible; 3 usage or unreadable input. `--trust-root <pem>` SHALL add a root. `--now` SHALL set the reference time for deterministic tests.
+13. (Removed from V2 scope: no separate CLI. The library stays portable so one can be added later.) Each check SHALL report pass, fail, indeterminate, unsupported or not applicable.
 14. `VERIFY.txt` SHALL give manual `openssl ts -verify` steps that do not rely on ClearDeposit software.
 
 ## R6 Sharing and acknowledgement
@@ -87,6 +87,14 @@ Product statement: a tenant-first record of rental evidence, with transparent ar
 1. The tenant SHALL be able to revoke a share link from the UI.
 2. WHEN a landlord acknowledges THEN the event SHALL store the SHA-256 of the canonical packet snapshot shown at that moment.
 3. The share page and tenant status SHALL use the wording in R1.3 and SHALL NOT identify a person.
+
+## R8 Timestamp providers
+
+1. The time-stamping authority SHALL be configured by the operator (`TSA_UPSTREAMS`); there SHALL be no built-in default.
+2. A provider SHALL be configured only when its terms permit automated evidence timestamping. Investigation and status: `docs/ops/tsa-terms.md`.
+3. WHEN no provider is configured or it fails THEN capture SHALL fall back to the labelled hash chain, and nothing SHALL be labelled externally timestamped.
+4. A provider's requested minimum interval SHALL be honoured.
+5. The verifier SHALL trust only configured roots. Sample bundles SHALL use a clearly labelled demonstration authority whose results are never shown as independent evidence.
 
 ## R7 Free tier and privacy
 

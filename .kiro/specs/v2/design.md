@@ -1,6 +1,12 @@
-# Design: ClearDeposit V2 (draft)
+# Design: ClearDeposit V2 (approved)
 
-Read with `requirements.md`. Nothing here is implemented.
+Read with `requirements.md`. Implementation notes that supersede the draft:
+
+- Token verification uses PKI.js (decision D3), not a hand-written CMS verifier (section 5.2 lists the checks; `src/lib/verify/tsr.ts` implements them on top of PKI.js).
+- There is no CLI and no coverage checklist. `cli/`, `coverage.ts` and `tsconfig.verify.json` are not built; a portability test (`src/lib/verify/portability.test.ts`) pins the verifier's import graph instead.
+- Axis A values are `verified_anchored`, `verified_unanchored`, `failed`, `indeterminate`. Token checks add an `unsupported` state. Time evidence adds `rfc3161_demonstration` and `rfc3161_invalid`.
+- `VERIFY.txt` is stored as `verify.txt` (the archive name grammar is lowercase).
+- Sample bundles are signed by a demonstration authority (`tests/fixtures/tsr/demo-*`) whose key is public; its root is trusted only as `kind: demonstration`.
 
 ## 1. Module layout
 
