@@ -10,12 +10,14 @@ import { exifToUtcIso, type ExifInfo } from '../src/lib/exif'
  *    date the tenant reported, and flagged `no_exif_date`.
  *  - Either way the date stays self-reported. EXIF is written by the device and anyone can edit it.
  */
-export function decideExif(args: { provenance: Provenance; capturedAtUtc: string; claimedExif: ExifInfo; fileExif: ExifInfo }): {
+export function decideExif(args: { provenance: Provenance; capturedAtUtc: string; claimedExif: ExifInfo; fileExif: ExifInfo; isPhoto?: boolean }): {
   provenance: Provenance
   capturedAtUtc: string
   exif: ExifInfo
   flags: string[]
 } {
+  // A manually dated photo: the flag says so whenever the stored file really has no EXIF date (documents have their own flag).
+  if (args.provenance === 'retro_manual') return { provenance: 'retro_manual', capturedAtUtc: args.capturedAtUtc, exif: {}, flags: args.isPhoto !== false && !args.fileExif.dateTimeOriginal ? ['no_exif_date'] : [] }
   if (args.provenance !== 'retro_exif') return { provenance: args.provenance, capturedAtUtc: args.capturedAtUtc, exif: {}, flags: [] }
   const file = args.fileExif
   if (!file.dateTimeOriginal) return { provenance: 'retro_manual', capturedAtUtc: args.capturedAtUtc, exif: {}, flags: ['no_exif_date'] }

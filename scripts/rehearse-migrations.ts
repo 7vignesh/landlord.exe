@@ -40,6 +40,7 @@ process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ??= 'hpk_v1.local'
 const config = loadConfig()
 const bucket = new EvidenceBucket(config)
 const emails: string[] = []
+const seededWorkspaces: string[] = []
 
 try {
   for (const f of later) renameSync(join(dir, f), join(hold, f))
@@ -60,6 +61,7 @@ try {
   const admin = adminBackend(config)
   await bucket.ensureLocalBucket()
   const ws = (await A.c.from('workspaces').insert({ name: 'V1 flat', lease_start: '2023-09-01', lease_end: '2025-09-01', deposit_cents: 240000 }).select().single()).data!
+  seededWorkspaces.push(ws.id)
   const room = (await A.c.from('rooms').insert({ workspace_id: ws.id, name: 'Kitchen' }).select().single()).data!
   // V1 clients inserted evidence, tokens and chain rows themselves.
   let tip: { seq: number; chainHash: string } | undefined
@@ -141,6 +143,8 @@ try {
   }
 } finally {
   for (const f of readdirSync(hold)) restore(f)
+  // Objects first: a failed rehearsal must not leave seeded objects behind (user deletion never touches storage).
+  for (const id of seededWorkspaces) await bucket.deletePrefix(`${id}/`).catch(() => undefined)
   for (const email of emails) {
     try {
       cli('backend', 'user', 'delete', '--email', email, '--yes')

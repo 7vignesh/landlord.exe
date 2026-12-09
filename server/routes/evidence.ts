@@ -182,7 +182,8 @@ export async function finalizeRoute(req: IncomingMessage, res: ServerResponse, c
     provenance: decided.provenance,
     capturedAtUtc: decided.capturedAtUtc,
     claimedExif: { dateTimeOriginal: body.exifDateTimeOriginal, offset: body.exifOffset },
-    fileExif: decided.provenance === 'retro_exif' && r.kind === 'photo' ? await readExifBytes(bytes) : {},
+    fileExif: (decided.provenance === 'retro_exif' || decided.provenance === 'retro_manual') && r.kind === 'photo' ? await readExifBytes(bytes) : {},
+    isPhoto: r.kind === 'photo',
   })
   const decision = { ...decided, provenance: exifDecision.provenance, capturedAtUtc: exifDecision.capturedAtUtc }
   // Flags the client may add are descriptive; the server's own flags are always appended.
