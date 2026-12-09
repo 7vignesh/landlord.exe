@@ -9,7 +9,7 @@ import { NativeSelect } from '@/components/ui/native-select'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { DOCUMENT_ACCEPT, DOCUMENT_KINDS, KIND_LABELS, type DocumentKind } from '@/lib/evidenceKinds'
 import { formatDate, shortHash } from '@/lib/format'
-import { PROVENANCE_LABELS } from '@/lib/provenance'
+import { LEGACY_TOKEN_NOTE, PROVENANCE_LABELS, isServerValidated } from '@/lib/provenance'
 import type { EvidenceView } from '@/lib/repo'
 import { UnsupportedDocumentError, readDocument, saveDocument } from '@/lib/saveCapture'
 
@@ -57,7 +57,8 @@ export function DocumentsPanel({ intro }: { intro?: string }) {
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     <ToneBadge tone="amber" className="text-[11px]">{PROVENANCE_LABELS.retro_manual}</ToneBadge>
-                    {d.timestamp && !d.timestamp.simulated && <ToneBadge tone="slate" className="text-[11px]">File timestamped on upload</ToneBadge>}
+                    {isServerValidated(d.timestamp) && <ToneBadge tone="slate" className="text-[11px]">File timestamped on upload</ToneBadge>}
+                    {d.timestamp && !d.timestamp.simulated && !isServerValidated(d.timestamp) && <ToneBadge tone="amber" className="text-[11px]">{LEGACY_TOKEN_NOTE}</ToneBadge>}
                     {d.inPacket ? (
                       <ToneBadge tone="emerald" className="text-[11px]"><Share2 aria-hidden /> Included in report and share link</ToneBadge>
                     ) : (

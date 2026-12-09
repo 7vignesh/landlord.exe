@@ -8,7 +8,7 @@ import { APP_NAME } from '@/lib/brand'
 import { pairFor } from '@/lib/evidencePairs'
 import { formatDate, formatMoney, formatUtc } from '@/lib/format'
 import { proofId } from '@/lib/proof'
-import { PROVENANCE_LABELS, isRetroactive } from '@/lib/provenance'
+import { PROVENANCE_LABELS, isRetroactive, isServerValidated } from '@/lib/provenance'
 import type { EvidenceView, WorkspaceView } from '@/lib/repo'
 import { cn } from '@/lib/utils'
 
@@ -60,7 +60,8 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
   const documents = items.filter((e) => (e.kind ?? 'photo') !== 'photo')
   const tier1 = items.filter((e) => !isRetroactive(e.provenance))
   const tier2 = items.filter((e) => isRetroactive(e.provenance))
-  const stamped = items.filter((e) => e.timestamp && !e.timestamp.simulated)
+  const stamped = items.filter((e) => isServerValidated(e.timestamp))
+  const recordedOnly = items.filter((e) => e.timestamp && !e.timestamp.simulated && !isServerValidated(e.timestamp))
   const supported = result.claims.filter((c) => c.supportedCents > 0)
   const pending = result.claims.filter((c) => c.pendingCents > 0)
   const ranged = t.pendingCents > 0
@@ -143,6 +144,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
             {stamped.length > 0
               ? `${stamped.length} ${stamped.length === 1 ? 'item has' : 'items have'} an RFC 3161 timestamp that the server checked against a configured time-stamping root, and against the file itself, when it was saved. Anyone can check it again with the bundle.`
               : 'No item in this report has an independent RFC 3161 timestamp that can be checked, so the dates shown are reported dates.'}{' '}
+            {recordedOnly.length > 0 && `${recordedOnly.length} ${recordedOnly.length === 1 ? 'item has' : 'items have'} an RFC 3161 token that was recorded before this server checked tokens, so it has not been validated here; it can still be checked independently in the exported bundle. `}
             A timestamp shows the exact file existed by that time. It does not show when or where a photo was taken, or who took it.
           </li>
           <li>The evidence bundle exported with this report can be checked without {APP_NAME}; see its verify.txt.</li>

@@ -3,7 +3,7 @@ import { AlertTriangle, CheckCircle2, History, Link2, ShieldAlert, ShieldCheck }
 import { cn } from '@/lib/utils'
 import type { Tone } from '@/lib/audit'
 import { STATUS_TONES, statusLabel, type ClaimAssessment } from '@/lib/audit/v2'
-import { badgeTextFor, isRetroactive } from '@/lib/provenance'
+import { LEGACY_TOKEN_NOTE, badgeTextFor, isRetroactive, isServerValidated } from '@/lib/provenance'
 import type { EvidenceView } from '@/lib/repo'
 
 export type BadgeTone = Tone | 'slate'
@@ -35,7 +35,9 @@ export function ToneBadge({ tone, children, className, title }: { tone: BadgeTon
 /** Tier 1 (emerald or neutral) and Tier 2 (amber) never share a look. */
 export function ProvenanceBadge({ item, className }: { item: Pick<EvidenceView, 'provenance' | 'timestamp'>; className?: string }) {
   const simulated = Boolean(item.timestamp?.simulated)
-  const text = badgeTextFor(item.provenance, { simulated })
+  // A real token this server never verified (recorded before validation existed) is shown as such, never as verified.
+  const unvalidated = item.provenance === 'live_tsa' && !simulated && !isServerValidated(item.timestamp)
+  const text = badgeTextFor(item.provenance, { simulated, unvalidated })
   if (isRetroactive(item.provenance)) {
     return (
       <ToneBadge tone="amber" className={className} title="Imported after the fact. The date is self-reported, not independently timestamped.">
@@ -50,8 +52,15 @@ export function ProvenanceBadge({ item, className }: { item: Pick<EvidenceView, 
       </ToneBadge>
     )
   }
+  if (unvalidated) {
+    return (
+      <ToneBadge tone="amber" className={className} title={`${LEGACY_TOKEN_NOTE}. It can still be checked independently in an exported bundle.`}>
+        <ShieldCheck aria-hidden /> {text}
+      </ToneBadge>
+    )
+  }
   return (
-    <ToneBadge tone={simulated ? 'slate' : 'emerald'} className={className} title={simulated ? 'Demo data: this timestamp token is simulated.' : 'Hash covered by an RFC 3161 token from a time authority.'}>
+    <ToneBadge tone={simulated ? 'slate' : 'emerald'} className={className} title={simulated ? 'Demo data: this timestamp token is simulated.' : 'Hash covered by an RFC 3161 token that this server verified against the file and its configured time-stamping roots.'}>
       <ShieldCheck aria-hidden /> {text}
     </ToneBadge>
   )

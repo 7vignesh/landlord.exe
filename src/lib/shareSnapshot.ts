@@ -1,3 +1,4 @@
+import type { TokenValidation } from './provenance'
 import { DEFAULT_AUDIT_CONFIG } from './audit/config'
 import type { AuditConfig, ClaimCategory } from './audit/types'
 import type { EvidenceKind } from './audit/v2/types'
@@ -28,7 +29,7 @@ export interface ShareSnapshot {
     flags: string[]
     tags: string[]
     note: string
-    timestamp?: { tsaName: string; tsaUrl: string; genTimeUtc: string; stampedFor: 'capture' | 'import' | 'retry' }
+    timestamp?: { tsaName: string; tsaUrl: string; genTimeUtc: string; stampedFor: 'capture' | 'import' | 'retry'; validation: TokenValidation }
     chain?: { seq: number; chainHash: string }
     /** Presigned GET URL, valid for a few minutes. */
     imageUrl: string

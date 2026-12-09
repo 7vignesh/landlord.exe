@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   CreateBucketCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
@@ -13,6 +14,14 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { ServerConfig } from './config'
 import { awsCredentialProvider } from './credentials'
+
+/** Storage refused or could not confirm a promotion; nothing was committed. */
+export class PromotionError extends Error {
+  constructor(reason: string) {
+    super(`promotion failed: ${reason}`)
+    this.name = 'PromotionError'
+  }
+}
 
 /** Evidence storage on S3 (MinIO locally). Every object is SSE-S3 encrypted and reached only through presigned URLs. */
 export class EvidenceBucket {
@@ -87,11 +96,8 @@ export class EvidenceBucket {
     return this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key, ChecksumMode: 'ENABLED' }))
   }
 
-  /**
-   * Reads an object whose size is already known. Returns missing if it is not there and size (without reading the
-   * body) if its length is not exactly expectedBytes, so a wrong-sized object is never downloaded in full.
-   */
-  async readExact(key: string, expectedBytes: number): Promise<{ status: 'ok'; bytes: Uint8Array } | { status: 'missing' } | { status: 'size'; actual: number }> {
+  /** Reads an object whose size is already known. Also returns its ETag, so a later copy can insist on this exact version. */
+  async readExact(key: string, expectedBytes: number): Promise<{ status: 'ok'; bytes: Uint8Array; etag: string } | { status: 'missing' } | { status: 'size'; actual: number }> {
     let length: number
     try {
       length = Number((await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }))).ContentLength ?? -1)
@@ -101,8 +107,63 @@ export class EvidenceBucket {
       throw e
     }
     if (length !== expectedBytes) return { status: 'size', actual: length }
-    const out = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }))
-    return { status: 'ok', bytes: await out.Body!.transformToByteArray() }
+    let out
+    try {
+      out = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }))
+    } catch (e) {
+      // Deleted between the HEAD and the GET (for example by a concurrent purge).
+      const name = (e as { name?: string }).name
+      if (name === 'NotFound' || name === 'NoSuchKey') return { status: 'missing' }
+      throw e
+    }
+    const bytes = await out.Body!.transformToByteArray()
+    // Re-check what was actually read: the object may have been replaced after the HEAD.
+    if (bytes.length !== expectedBytes) return { status: 'size', actual: bytes.length }
+    return { status: 'ok', bytes, etag: out.ETag ?? '' }
+  }
+
+  /**
+   * Server-side copy of a validated staged object to its permanent key. `CopySourceIfMatch` makes storage refuse the
+   * copy if the staged object changed after it was validated. The copy is then checked for length and SHA-256.
+   * Throws PromotionError when storage refuses or the copy does not match.
+   */
+  async promote(stagingKey: string, permanentKey: string, etag: string, sha256Hex: string, bytes: number): Promise<void> {
+    if (!etag) throw new PromotionError('no_etag')
+    try {
+      await this.client.send(
+        new CopyObjectCommand({
+          Bucket: this.bucket,
+          Key: permanentKey,
+          CopySource: `${this.bucket}/${stagingKey.split('/').map(encodeURIComponent).join('/')}`,
+          CopySourceIfMatch: etag,
+          MetadataDirective: 'COPY',
+          ServerSideEncryption: 'AES256',
+          ChecksumAlgorithm: 'SHA256',
+        }),
+      )
+    } catch (e) {
+      const name = (e as { name?: string }).name ?? ''
+      if (name === 'PreconditionFailed' || name === 'NoSuchKey' || name === 'NotFound') throw new PromotionError(name)
+      throw e
+    }
+    const head = await this.head(permanentKey)
+    const expected = Buffer.from(sha256Hex, 'hex').toString('base64')
+    if (Number(head.ContentLength) !== bytes || (head.ChecksumSHA256 !== undefined && head.ChecksumSHA256.split('-')[0] !== expected)) {
+      await this.delete(permanentKey).catch(() => undefined)
+      throw new PromotionError('copy_mismatch')
+    }
+  }
+
+  /** Keys under `prefix`. */
+  async list(prefix: string, max = 1000): Promise<string[]> {
+    const out: string[] = []
+    let token: string | undefined
+    do {
+      const page = await this.client.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }))
+      for (const o of page.Contents ?? []) if (o.Key) out.push(o.Key)
+      token = page.IsTruncated && out.length < max ? page.NextContinuationToken : undefined
+    } while (token)
+    return out
   }
 
   async delete(key: string): Promise<void> {

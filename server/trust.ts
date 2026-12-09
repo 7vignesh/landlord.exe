@@ -1,4 +1,30 @@
 import type { Provenance } from '../src/lib/provenance'
+import { exifToUtcIso, type ExifInfo } from '../src/lib/exif'
+
+/**
+ * EXIF provenance from the stored file, never from the request. Pure.
+ *
+ *  - `retro_exif` is kept only when the uploaded bytes contain a valid DateTimeOriginal; the date, offset and capture
+ *    time then come from the file. A client-supplied EXIF value that differs is ignored and flagged.
+ *  - With no valid EXIF date in the file, a `retro_exif` claim becomes `retro_manual`: the supplied date is kept as a
+ *    date the tenant reported, and flagged `no_exif_date`.
+ *  - Either way the date stays self-reported. EXIF is written by the device and anyone can edit it.
+ */
+export function decideExif(args: { provenance: Provenance; capturedAtUtc: string; claimedExif: ExifInfo; fileExif: ExifInfo }): {
+  provenance: Provenance
+  capturedAtUtc: string
+  exif: ExifInfo
+  flags: string[]
+} {
+  if (args.provenance !== 'retro_exif') return { provenance: args.provenance, capturedAtUtc: args.capturedAtUtc, exif: {}, flags: [] }
+  const file = args.fileExif
+  if (!file.dateTimeOriginal) return { provenance: 'retro_manual', capturedAtUtc: args.capturedAtUtc, exif: {}, flags: ['no_exif_date'] }
+  const flags: string[] = []
+  const claimed = args.claimedExif.dateTimeOriginal?.replace(' ', 'T').replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3')
+  if (claimed && claimed.slice(0, 19) !== file.dateTimeOriginal) flags.push('exif_claim_differs_from_file')
+  if (!file.offset) flags.push('offset_unknown')
+  return { provenance: 'retro_exif', capturedAtUtc: exifToUtcIso(file.dateTimeOriginal, file.offset), exif: file, flags }
+}
 
 /**
  * How far a claimed "live" capture time may be from the moment the server receives the finished upload. A live capture

@@ -3,8 +3,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { HttpError, adminBackend, must, userBackend } from '../backend'
 import type { ServerConfig } from '../config'
 import { SHA256_HEX, UUID, bearer, readBody, readJson, sendJson } from '../http'
-import type { EvidenceBucket } from '../s3'
-import { decideProvenance } from '../trust'
+import { PromotionError, type EvidenceBucket } from '../s3'
+import { decideExif, decideProvenance } from '../trust'
+import { readExifBytes } from '../../src/lib/exif'
 import { PROVENANCE_VALUES, type Provenance } from '../../src/lib/provenance'
 import { nextChainRow } from '../../src/lib/hash'
 import { sniffMime } from '../../src/lib/evidenceKinds'
@@ -34,6 +35,19 @@ async function assertWorkspaceAccess(config: ServerConfig, jwt: string, workspac
   const rows = must<Row[]>(await db.from('workspaces').select('id, name, owner_id').eq('id', workspaceId).limit(1), 'check the property')
   if (rows.length === 0) throw new HttpError(404, 'not_found', 'Property not found.')
   return { db, workspace: rows[0], owner: rows[0].owner_id as string }
+}
+
+/** Test seam: wraps the database commit, so a test can make it fail after the object was promoted. Identity in production. */
+export const finalizeHooks = { commit: <T>(run: () => PromiseLike<T>): PromiseLike<T> => run() }
+
+/**
+ * Queues the staging key to be deleted again once its presigned URL can no longer be used. A replayed PUT can recreate
+ * the staged object until then, never a permanent evidence object.
+ */
+async function queueStagingRedelete(config: ServerConfig, r: Row): Promise<void> {
+  const notBefore = new Date(Date.parse(r.created_at) + (config.urlTtlSeconds + 60) * 1000).toISOString()
+  const out = await adminBackend(config).from('pending_object_deletions').upsert({ owner_id: r.owner_id, workspace_id: r.workspace_id, storage_key: r.staging_key, not_before: notBefore }, { onConflict: 'storage_key' }).select('id')
+  if (out.error) console.error('[staging] could not queue the re-delete:', out.error.message)
 }
 
 type RpcResult<T> = { data: T | null; error: { message: string; code?: string } | null }
@@ -68,16 +82,18 @@ export async function uploadUrlRoute(req: IncomingMessage, res: ServerResponse, 
   const { owner } = await assertWorkspaceAccess(config, jwt, body.workspaceId)
   await sweepStorage(config, bucket).catch((e) => console.error('[sweep]', e instanceof Error ? e.message : e))
 
+  // The browser only ever gets a URL for the staging key. The permanent key is written by the server, by copy.
   const key = `${body.workspaceId}/${randomUUID()}`
+  const stagingKey = `tmp/${body.workspaceId}/${randomUUID()}`
   const reservationId = rpcOrThrow<string>(
     await adminBackend(config).rpc('reserve_upload', {
-      p_owner: owner, p_workspace: body.workspaceId, p_key: key, p_kind: kind, p_mime: body.mime, p_bytes: body.bytes, p_sha256: body.sha256,
+      p_owner: owner, p_workspace: body.workspaceId, p_key: key, p_staging_key: stagingKey, p_kind: kind, p_mime: body.mime, p_bytes: body.bytes, p_sha256: body.sha256,
       p_ttl_seconds: RESERVATION_TTL_SECONDS, p_max_items: QUOTA.items, p_max_bytes: QUOTA.bytes,
     }),
     'reserve the upload',
   )
-  const { url, headers } = await bucket.presignUpload(key, body.mime, body.sha256, body.bytes)
-  sendJson(res, 200, { reservationId, key, url, headers, expiresIn: config.urlTtlSeconds })
+  const { url, headers } = await bucket.presignUpload(stagingKey, body.mime, body.sha256, body.bytes)
+  sendJson(res, 200, { reservationId, url, headers, expiresIn: config.urlTtlSeconds })
 }
 
 interface FinalizeBody {
@@ -136,11 +152,12 @@ export async function finalizeRoute(req: IncomingMessage, res: ServerResponse, c
 
   // 1. The object itself --------------------------------------------------------------------------------
   const reject = async (code: string, message: string): Promise<never> => {
-    await bucket.delete(r.storage_key).catch(() => undefined)
+    await bucket.delete(r.staging_key).catch(() => undefined)
+    await queueStagingRedelete(config, r)
     must(await admin.from('upload_reservations').delete().eq('id', r.id).select('id'), 'clear the upload')
     throw new HttpError(422, code, message)
   }
-  const object = await bucket.readExact(r.storage_key, Number(r.bytes))
+  const object = await bucket.readExact(r.staging_key, Number(r.bytes))
   if (object.status === 'missing') throw new HttpError(409, 'not_uploaded', 'The file has not reached storage yet.')
   if (object.status === 'size') return reject('size_mismatch', 'The stored file is not the size that was declared, so it was rejected.')
   const bytes = object.bytes
@@ -159,14 +176,22 @@ export async function finalizeRoute(req: IncomingMessage, res: ServerResponse, c
       tokenFacts = { verified: false }
     }
   }
-  const decision = decideProvenance({ claimed: body.provenance as Provenance, claimedCapturedAtUtc: body.capturedAtUtc, nowUtc, tokenPresented: Boolean(body.timestamp), token: tokenFacts })
-  if (decision.provenance === 'retro_exif' && !body.exifDateTimeOriginal) throw new HttpError(400, 'bad_request', 'An EXIF date is required for this provenance.')
+  const decided = decideProvenance({ claimed: body.provenance as Provenance, claimedCapturedAtUtc: body.capturedAtUtc, nowUtc, tokenPresented: Boolean(body.timestamp), token: tokenFacts })
+  // EXIF comes from the stored bytes, never from the request.
+  const exifDecision = decideExif({
+    provenance: decided.provenance,
+    capturedAtUtc: decided.capturedAtUtc,
+    claimedExif: { dateTimeOriginal: body.exifDateTimeOriginal, offset: body.exifOffset },
+    fileExif: decided.provenance === 'retro_exif' && r.kind === 'photo' ? await readExifBytes(bytes) : {},
+  })
+  const decision = { ...decided, provenance: exifDecision.provenance, capturedAtUtc: exifDecision.capturedAtUtc }
   // Flags the client may add are descriptive; the server's own flags are always appended.
-  const flags = [...new Set([...clientFlags.filter((f) => !f.startsWith('claimed_') && f !== 'timestamp_not_verified'), ...decision.flags])]
+  const serverFlags = new Set(['timestamp_not_verified', 'no_exif_date', 'offset_unknown', 'exif_claim_differs_from_file'])
+  const flags = [...new Set([...clientFlags.filter((f) => !f.startsWith('claimed_') && !serverFlags.has(f)), ...decided.flags, ...exifDecision.flags])]
   const item = {
     in_packet: body.inPacket ?? r.kind === 'photo', room_id: body.roomId ?? '', phase: body.phase, baseline_item_id: body.baselineItemId ?? '',
     captured_at: decision.capturedAtUtc, provenance: decision.provenance,
-    exif_datetime_original: decision.provenance === 'retro_exif' ? (body.exifDateTimeOriginal ?? '') : '', exif_offset: decision.provenance === 'retro_exif' ? (body.exifOffset ?? '') : '',
+    exif_datetime_original: exifDecision.exif.dateTimeOriginal ?? '', exif_offset: exifDecision.exif.offset ?? '',
     flags, tags, note: body.note ?? '',
   }
   const token =
@@ -174,8 +199,17 @@ export async function finalizeRoute(req: IncomingMessage, res: ServerResponse, c
       ? null
       : { tsa_name: tokenFacts.authority, tsa_url: config.tsaUpstreams[0]?.url ?? 'not recorded', tsr_base64: body.timestamp.tsrBase64, gen_time: tokenFacts.genTimeUtc, stamped_for: decision.token }
 
-  // 3. Hash chain (fallback evidence only), extended from the stored tip; retried if another photo won the race --------
+  // 3. Promote the exact validated bytes to the permanent key. Storage refuses if the staged object changed since. -----
+  try {
+    await bucket.promote(r.staging_key, r.storage_key, object.etag, r.sha256, Number(r.bytes))
+  } catch (e) {
+    if (e instanceof PromotionError) return reject('changed_during_upload', 'The stored file changed while it was being checked, so it was rejected. Try again.')
+    throw e
+  }
+
+  // 4. Hash chain (fallback evidence only), extended from the stored tip; retried if another photo won the race --------
   let id: string | undefined
+  try {
   for (let attempt = 0; attempt < 3 && !id; attempt++) {
     let chain: Row | null = null
     if (decision.provenance === 'live_chain') {
@@ -183,10 +217,22 @@ export async function finalizeRoute(req: IncomingMessage, res: ServerResponse, c
       const row = await nextChainRow(tip ? { seq: tip.seq, chainHash: tip.chain_hash } : undefined, r.sha256, decision.capturedAtUtc)
       chain = { seq: row.seq, prev_hash: row.prevHash, chain_hash: row.chainHash }
     }
-    const out = await admin.rpc('finalize_evidence', { p_owner: owner, p_reservation: r.id, p_item: item, p_token: token, p_chain: chain })
+    const out = await finalizeHooks.commit(() => admin.rpc('finalize_evidence', { p_owner: owner, p_reservation: r.id, p_item: item, p_token: token, p_chain: chain }))
     if (out.error && `${out.error.message}`.includes('chain_conflict') && attempt < 2) continue
     id = rpcOrThrow<string>(out, 'save the evidence')
   }
+  } catch (e) {
+    // Nothing was committed (purged meanwhile, reservation expired, database error): the promoted copy must not stay.
+    await bucket.delete(r.storage_key).catch(async () => {
+      await admin.from('pending_object_deletions').insert({ owner_id: r.owner_id, workspace_id: r.workspace_id, storage_key: r.storage_key }).select('id')
+    })
+    throw e
+  }
+  // 5. The staged copy is no longer needed. Its upload URL may still be replayed until it expires, so it is queued to be
+  //    deleted again after that.
+  await bucket.delete(r.staging_key).catch(() => undefined)
+  await queueStagingRedelete(config, r)
+  void sweepStorage(config, bucket).catch((e) => console.error('[sweep]', e instanceof Error ? e.message : e))
   sendJson(res, 200, { id: id!, provenance: decision.provenance, capturedAtUtc: decision.capturedAtUtc, flags, timestamped: token !== null })
 }
 
@@ -223,6 +269,7 @@ export async function deleteEvidenceRoute(req: IncomingMessage, res: ServerRespo
       console.error('[delete] object cleanup queued for retry:', e instanceof Error ? e.message : e)
     }
   }
+  void sweepStorage(config, bucket).catch((e) => console.error('[sweep]', e instanceof Error ? e.message : e))
   sendJson(res, 200, { deleted: 1, cleanupPending })
 }
 
@@ -244,37 +291,57 @@ export async function purgeRoute(req: IncomingMessage, res: ServerResponse, conf
     }
   }
   const objectsDeleted = await bucket.deletePrefix(`${workspaceId}/`)
+  await bucket.deletePrefix(`tmp/${workspaceId}/`)
   const out = rpcOrThrow<{ rows_deleted: number; at_utc: string }>(
     await adminBackend(config).rpc('purge_workspace', { p_owner: owner, p_workspace: workspaceId, p_objects_deleted: objectsDeleted, p_delete_property: deleteProperty }),
     'purge the property',
   )
   // An upload that was in flight while the purge ran can leave an object behind; remove it too (best effort).
   const late = await bucket.deletePrefix(`${workspaceId}/`).catch(() => 0)
+  await bucket.deletePrefix(`tmp/${workspaceId}/`).catch(() => 0)
+  // Upload URLs issued before the purge stay usable for a few minutes; anything replayed lands under tmp/ and is removed
+  // by the sweep (no reservation holds it). Permanent keys are never client-writable.
+  await adminBackend(config).from('pending_object_deletions').upsert({ owner_id: owner, workspace_id: workspaceId, storage_key: `tmp/${workspaceId}/`, not_before: new Date(Date.now() + (config.urlTtlSeconds + 60) * 1000).toISOString() }, { onConflict: 'storage_key' }).select('id')
+  void sweepStorage(config, bucket).catch((e) => console.error('[sweep]', e instanceof Error ? e.message : e))
   sendJson(res, 200, { objectsDeleted: objectsDeleted + late, rowsDeleted: out.rows_deleted, atUtc: new Date(out.at_utc).toISOString() })
 }
 
 let lastSweep = 0
 /**
- * Retries queued object deletions and removes objects of expired, never-finalized reservations. An object is deleted
- * first and its row after, so a failure here leaves the record that lets the next sweep try again.
- * Runs at most once a minute per process, from the upload route.
+ * Storage cleanup. An object is deleted first and its row after, so a failure leaves the record that lets the next sweep
+ * try again. Runs at most once a minute per process, from the evidence routes and a timer (server/index.ts).
+ *
+ *  1. Queued deletions whose time has come. A key ending in "/" is a prefix (a purged workspace's staging area).
+ *  2. Expired reservations: their staged object and the reservation.
+ *  3. Any staged object under tmp/ that no live reservation holds: replays of upload URLs after finalize, delete or
+ *     purge. The objects are listed BEFORE the reservations are read, so an upload whose reservation was created after
+ *     the reservation read cannot be in the listing.
  */
 export async function sweepStorage(config: ServerConfig, bucket: EvidenceBucket, options: { force?: boolean } = {}): Promise<number> {
   if (!options.force && Date.now() - lastSweep < 60_000) return 0
   lastSweep = Date.now()
   const admin = adminBackend(config)
+  const now = new Date().toISOString()
   let removed = 0
-  const queued = must<Row[]>(await admin.from('pending_object_deletions').select('id, storage_key').limit(25), 'read the cleanup queue')
+  const queued = must<Row[]>(await admin.from('pending_object_deletions').select('id, storage_key').lte('not_before', now).limit(50), 'read the cleanup queue')
   for (const q of queued) {
-    await bucket.delete(q.storage_key)
+    removed += q.storage_key.endsWith('/') ? await bucket.deletePrefix(q.storage_key) : (await bucket.delete(q.storage_key), 1)
     must(await admin.from('pending_object_deletions').delete().eq('id', q.id).select('id'), 'clear the cleanup queue')
-    removed++
   }
-  const expired = must<Row[]>(await admin.from('upload_reservations').select('id, storage_key').lt('expires_at', new Date().toISOString()).limit(25), 'read expired uploads')
+  const expired = must<Row[]>(await admin.from('upload_reservations').select('id, staging_key').lt('expires_at', now).limit(50), 'read expired uploads')
   for (const e of expired) {
-    await bucket.delete(e.storage_key)
+    await bucket.delete(e.staging_key)
     must(await admin.from('upload_reservations').delete().eq('id', e.id).select('id'), 'clear the expired upload')
     removed++
+  }
+  const staged = await bucket.list('tmp/', 2000)
+  if (staged.length > 0) {
+    const live = new Set(must<Row[]>(await admin.from('upload_reservations').select('staging_key').gte('expires_at', now), 'read live uploads').map((x) => x.staging_key))
+    for (const key of staged) {
+      if (live.has(key)) continue
+      await bucket.delete(key)
+      removed++
+    }
   }
   return removed
 }

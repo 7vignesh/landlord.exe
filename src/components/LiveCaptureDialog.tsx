@@ -74,7 +74,7 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
                 )}
               </dl>
               <div className="mt-2.5">
-                <ProvenanceBadge item={{ provenance: result.provenance, timestamp: result.receipt ? { ...result.receipt, simulated: false } : undefined }} />
+                <ProvenanceBadge item={{ provenance: result.provenance, timestamp: result.receipt && result.provenance === 'live_tsa' ? { ...result.receipt, simulated: false, validation: 'server_validated' } : undefined }} />
               </div>
             </div>
             {!result.receipt && (

@@ -37,7 +37,15 @@ export function exifToUtcIso(wall: string, offset?: string): string {
 /** Reads the capture date from a photo's EXIF. Never throws: an unreadable file gives `{}`. */
 export async function readExif(file: Blob): Promise<ExifInfo> {
   try {
-    const bytes = await readFileBytes(file)
+    return await readExifBytes(await readFileBytes(file))
+  } catch {
+    return {}
+  }
+}
+
+/** The same, from bytes. Used by the server on the stored object, so the EXIF date is never taken from the client. */
+export async function readExifBytes(bytes: Uint8Array): Promise<ExifInfo> {
+  try {
     // reviveValues:false keeps the raw strings, so no local-time Date conversion happens.
     const tags = (await exifr.parse(bytes, { pick: ['DateTimeOriginal', 'OffsetTimeOriginal'], reviveValues: false })) as
       | Record<string, unknown>

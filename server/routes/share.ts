@@ -61,7 +61,7 @@ async function packetContent(db: Backend, wsId: string): Promise<Content> {
   const ids = items.map((e) => e.id)
   const included = new Set<string>(ids)
   const tokens = ids.length
-    ? must<Row[]>(await db.from('timestamp_tokens').select('evidence_item_id, tsa_name, tsa_url, gen_time, status, stamped_for').in('evidence_item_id', ids), 'load the timestamps')
+    ? must<Row[]>(await db.from('timestamp_tokens').select('evidence_item_id, tsa_name, tsa_url, gen_time, status, stamped_for, validation').in('evidence_item_id', ids), 'load the timestamps')
     : []
   const tokenBy = new Map(tokens.filter((t) => t.status === 'ok').map((t) => [t.evidence_item_id, t]))
   const chainBy = new Map(must<Row[]>(chain, 'load the hash chain').map((c) => [c.evidence_item_id, c]))
@@ -94,7 +94,8 @@ async function packetContent(db: Backend, wsId: string): Promise<Content> {
         flags: e.flags ?? [],
         tags: e.tags ?? [],
         note: e.note ?? '',
-        timestamp: t ? { tsaName: t.tsa_name, tsaUrl: t.tsa_url, genTimeUtc: iso(t.gen_time), stampedFor: t.stamped_for ?? 'capture' } : undefined,
+        // validation: only 'server_validated' rows were checked by this server; anything else is a recorded, unchecked token.
+        timestamp: t ? { tsaName: t.tsa_name, tsaUrl: t.tsa_url, genTimeUtc: iso(t.gen_time), stampedFor: t.stamped_for ?? 'capture', validation: t.validation === 'server_validated' ? 'server_validated' : 'legacy_unvalidated' } : undefined,
         chain: c ? { seq: c.seq, chainHash: c.chain_hash } : undefined,
         storageKey: e.storage_key,
       }

@@ -1,7 +1,7 @@
 import type { AuditConfig, Claim } from '../audit/types'
 import type { EvidenceKind } from '../audit/v2/types'
 import type { ChainRow } from '../hash'
-import type { Provenance } from '../provenance'
+import type { Provenance, TokenValidation } from '../provenance'
 import type { ShareEvent } from '../share'
 
 /** What the UI works with. Both the demo and the Amplify backend produce these. */
@@ -20,6 +20,8 @@ export interface TimestampView {
   simulated: boolean
   /** When the token was requested: at capture, when a file was imported, or later for a hash-chain item. */
   stampedFor?: 'capture' | 'import' | 'retry'
+  /** For real (non-simulated) tokens: whether this server verified the token against the file and its production roots. Absent means not verified. */
+  validation?: TokenValidation
   serialHex?: string
   tsrBase64?: string
 }

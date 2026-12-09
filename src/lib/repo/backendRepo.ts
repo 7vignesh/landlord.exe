@@ -3,6 +3,7 @@ import type { AuditConfig } from '../audit/types'
 import { backend } from '../backend'
 import { sha256HexOfText } from '../hash'
 import { apiAsUser, putToStorage } from '../api'
+import { revokeAllShareLinks } from './shareLinks'
 import { ACCOUNT_STORE_LABEL } from '../store/evidenceStore'
 import type { ShareEvent } from '../share'
 import type { ChainRow } from '../hash'
@@ -200,7 +201,7 @@ export class BackendRepository implements WorkspaceRepository {
         note: e.note ?? '',
         timestamp:
           token && token.status === 'ok'
-            ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64, stampedFor: token.stamped_for ?? 'capture' }
+            ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64, stampedFor: token.stamped_for ?? 'capture', validation: token.validation === 'server_validated' ? 'server_validated' : 'legacy_unvalidated' }
             : undefined,
         chain: chain ? { seq: chain.seq, chainHash: chain.chain_hash } : undefined,
         imageUrl: urls[e.id] ?? '',
@@ -360,15 +361,7 @@ export class BackendRepository implements WorkspaceRepository {
   }
 
   async revokeShareLink() {
-    // Every link for this property, not just the newest: an older link stays valid until it has its own revoked event.
-    const b = backend()
-    const links = unwrap<Row[]>(await b.from('share_links').select('id').eq('workspace_id', this.workspaceId), 'Could not read the share links')
-    if (links.length === 0) throw new Error('There is no share link to revoke.')
-    const revoked = new Set(
-      unwrap<Row[]>(await b.from('share_events').select('share_link_id').eq('kind', 'revoked').in('share_link_id', links.map((l) => l.id)), 'Could not read the link history').map((e) => e.share_link_id),
-    )
-    const open = links.filter((l) => !revoked.has(l.id))
-    if (open.length > 0) unwrap(await b.from('share_events').insert(open.map((l) => ({ share_link_id: l.id, kind: 'revoked' }))).select(), 'Could not revoke the link')
+    await revokeAllShareLinks(backend(), this.workspaceId)
     localStorage.removeItem(tokenKey(this.workspaceId))
   }
 

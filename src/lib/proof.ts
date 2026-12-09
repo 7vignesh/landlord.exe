@@ -1,5 +1,6 @@
 import { PROOF_ID_PREFIX } from './brand'
 import { formatUtc, shortHash } from './format'
+import { LEGACY_TOKEN_NOTE, isServerValidated } from './provenance'
 import type { EvidenceView } from './repo'
 
 /** A short, human-checkable proof ID derived from the file hash. */
@@ -11,7 +12,8 @@ export function proofId(item: Pick<EvidenceView, 'sha256'>): string {
 export function proofSummary(item: EvidenceView): string {
   if (item.provenance === 'live_tsa' && item.timestamp) {
     const base = `RFC 3161 · ${item.timestamp.tsaName} · ${formatUtc(item.timestamp.genTimeUtc)}`
-    return item.timestamp.simulated ? `${base} (simulated demo token)` : base
+    if (item.timestamp.simulated) return `${base} (simulated demo token)`
+    return isServerValidated(item.timestamp) ? `${base} (validated by this server)` : `${base} (${LEGACY_TOKEN_NOTE.toLowerCase()})`
   }
   if (item.provenance === 'live_chain') {
     return item.chain

@@ -57,7 +57,21 @@ export const PROVENANCE_BADGE_TEXT: Readonly<Record<Provenance, string>> = {
   retro_manual: PROVENANCE_LABELS.retro_manual,
 }
 
-export function badgeTextFor(provenance: Provenance, options: { simulated?: boolean } = {}): string {
+/**
+ * How far a real (non-simulated) RFC 3161 token was checked. Only 'server_validated' means this server verified it against
+ * the file's bytes and the configured production roots. 'legacy_unvalidated' covers tokens recorded before that check
+ * existed: kept as evidence, never presented as verified.
+ */
+export type TokenValidation = 'server_validated' | 'legacy_unvalidated'
+export const LEGACY_TOKEN_NOTE = 'Recorded token; not validated by this server'
+
+/** True only for a real token that this server verified. Demonstration (simulated) tokens never count. */
+export function isServerValidated(t: { simulated?: boolean; validation?: TokenValidation } | undefined): boolean {
+  return Boolean(t && !t.simulated && t.validation === 'server_validated')
+}
+
+export function badgeTextFor(provenance: Provenance, options: { simulated?: boolean; unvalidated?: boolean } = {}): string {
   if (provenance === 'live_tsa' && options.simulated) return 'SHA-256 + TSA (simulated)'
+  if (provenance === 'live_tsa' && options.unvalidated) return 'SHA-256 + RFC 3161 token (not validated)'
   return PROVENANCE_BADGE_TEXT[provenance]
 }

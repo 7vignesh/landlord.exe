@@ -16,11 +16,19 @@ import { verifyChain } from '../src/lib/hash'
 import { createApp } from './app'
 import { adminBackend } from './backend'
 import { loadConfig, type ServerConfig } from './config'
-import { QUOTA, sweepStorage } from './routes/evidence'
+import { QUOTA, finalizeHooks, sweepStorage } from './routes/evidence'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { PutObjectCommand } from '@aws-sdk/client-s3'
+import { readExifBytes, exifToUtcIso } from '../src/lib/exif'
+import { revokeAllShareLinks } from '../src/lib/repo/shareLinks'
+import { DEMO_ANCHOR, demoAuthority } from '../tests/support/testTsa'
 import { EvidenceBucket } from './s3'
 
 const URL_ = 'http://localhost:3001'
 const KEY = 'hpk_v1.local'
+/** The object key a presigned URL writes to (path-style URLs: /<bucket>/<key>). */
+const withKey = <T extends { url: string }>(r: T) => ({ ...r, key: decodeURIComponent(new globalThis.URL(r.url).pathname).split('/').slice(2).join('/') })
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const jpeg = (n: number) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(Math.max(0, n - 4))])
 
@@ -75,7 +83,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
     const jwt = opts.jwt ?? A.jwt
     const reserve = await call(jwt, 'POST', '/api/evidence/upload-url', { workspaceId: opts.ws ?? ws, mime: opts.mime ?? 'image/jpeg', bytes: opts.declaredBytes ?? data.length, sha256: sha(data) })
     if (reserve.status !== 200) return { reserve }
-    const r = (await reserve.json()) as { reservationId: string; key: string; url: string; headers: Record<string, string> }
+    const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
     const put = await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
     if (!put.ok) return { reserve, r, put }
     const finalize = await call(jwt, 'POST', '/api/evidence/finalize', {
@@ -87,6 +95,8 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
 
   beforeAll(async () => {
     config = loadConfig({ AMPLIFY_BACKEND_URL: URL_, AMPLIFY_BACKEND_PUBLISHABLE_KEY: KEY } as NodeJS.ProcessEnv)
+    // The throwaway demo authority stands in for a production root here, so the server-validated path can be exercised.
+    config.trustAnchors = [{ ...DEMO_ANCHOR, kind: 'production' }]
     bucket = new EvidenceBucket(config)
     await bucket.ensureLocalBucket()
     admin = adminBackend(config)
@@ -166,7 +176,7 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
   it('cleans up an abandoned upload once its reservation expires, and not before', async () => {
     const data = jpeg(2048)
     const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
-    const r = (await reserve.json()) as { reservationId: string; key: string; url: string; headers: Record<string, string> }
+    const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
     expect((await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })).ok).toBe(true)
     await sweepStorage(config, bucket, { force: true })
     expect((await bucket.readExact(r.key, data.length)).status).toBe('ok') // still reserved: untouched
@@ -358,5 +368,239 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
       const snap = (await (await fetch(`${base}/api/share/${t}`)).json()) as Row
       for (const e of snap.evidence as Row[]) expect(e.timestamp).toBeUndefined() // none verifiable here: no production root is configured
     })
+  })
+  // ---- N1: staging keys, promotion, replay --------------------------------------------------------------------
+
+  describe('N1: upload URLs can never recreate permanent evidence', () => {
+    const stagedCount = async () => (await bucket.list('tmp/')).length
+    const putAgain = (r: { url: string; headers: Record<string, string> }, data: Buffer) => fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
+    const keyOf = async (id: string) => ((await admin.from('evidence_items').select('storage_key').eq('id', id)).data as Row[])[0].storage_key as string
+
+    it('the browser gets a URL for a tmp/ staging key only; the evidence row points at a server-written permanent key', async () => {
+      const data = jpeg(1100)
+      const out = await save(data)
+      expect(out.r!.key.startsWith(`tmp/${ws}/`)).toBe(true)
+      const body = (await out.finalize!.json()) as Row
+      const key = await keyOf(body.id)
+      expect(key.startsWith(`${ws}/`)).toBe(true)
+      expect(key).not.toBe(out.r!.key)
+      expect((await bucket.readExact(key, data.length)).status).toBe('ok')
+      expect(await bucket.readExact(out.r!.key, data.length)).toEqual({ status: 'missing' }) // staged copy removed
+    })
+
+    it('replay after a successful finalize only recreates a staged object, which the sweep removes before the URL expires', async () => {
+      const data = jpeg(1150)
+      const out = await save(data)
+      const key = await keyOf(((await out.finalize!.json()) as Row).id)
+      expect((await putAgain(out.r!, data)).status).toBe(200)
+      expect((await bucket.readExact(out.r!.key, data.length)).status).toBe('ok')
+      await sweepStorage(config, bucket, { force: true })
+      expect(await bucket.readExact(out.r!.key, data.length)).toEqual({ status: 'missing' })
+      expect((await bucket.readExact(key, data.length)).status).toBe('ok') // the evidence itself is untouched
+    })
+
+    it('replay after deleting the evidence does not bring it back (the audit reproduction)', async () => {
+      const data = jpeg(1200)
+      const out = await save(data)
+      const id = ((await out.finalize!.json()) as Row).id
+      const key = await keyOf(id)
+      expect((await call(A.jwt, 'DELETE', `/api/evidence/${id}`)).status).toBe(200)
+      expect((await putAgain(out.r!, data)).status).toBe(200)
+      expect(await bucket.readExact(key, data.length)).toEqual({ status: 'missing' })
+      await sweepStorage(config, bucket, { force: true })
+      expect(await bucket.readExact(out.r!.key, data.length)).toEqual({ status: 'missing' })
+      expect(((await admin.from('evidence_items').select('id').eq('id', id)).data as Row[])).toHaveLength(0)
+    })
+
+    it('replay after a workspace purge does not bring anything back', async () => {
+      const w = await newWorkspace(A)
+      const data = jpeg(1300)
+      const out = await save(data, { ws: w.ws, room: w.room })
+      expect(out.finalize!.status).toBe(200)
+      expect((await call(A.jwt, 'POST', `/api/workspaces/${w.ws}/purge`)).status).toBe(200)
+      expect((await putAgain(out.r!, data)).status).toBe(200)
+      expect(await bucket.count(`${w.ws}/`)).toBe(0)
+      await sweepStorage(config, bucket, { force: true })
+      expect(await bucket.count(`tmp/${w.ws}/`)).toBe(0)
+    })
+
+    it('finalize racing a purge leaves no row and no object either way', async () => {
+      const w = await newWorkspace(A)
+      const data = jpeg(1400)
+      const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: w.ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
+      const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
+      await putAgain(r, data)
+      const [fin, purge] = await Promise.all([
+        call(A.jwt, 'POST', '/api/evidence/finalize', { reservationId: r.reservationId, phase: 'move_in', roomId: w.room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString() }),
+        call(A.jwt, 'POST', `/api/workspaces/${w.ws}/purge`),
+      ])
+      expect(purge.status).toBe(200)
+      // 409: purge removed the staged object first; 404/410: the reservation was gone; 422: promotion refused.
+      expect([200, 404, 409, 410, 422]).toContain(fin.status)
+      // If finalize won the race the purge removed its row; if purge won, finalize failed and removed its copy.
+      if (fin.status === 200) expect((await call(A.jwt, 'POST', `/api/workspaces/${w.ws}/purge`)).status).toBe(200)
+      expect(((await admin.from('evidence_items').select('id').eq('workspace_id', w.ws)).data as Row[])).toHaveLength(0)
+      expect(await bucket.count(`${w.ws}/`)).toBe(0)
+      await sweepStorage(config, bucket, { force: true })
+      expect(await bucket.count(`tmp/${w.ws}/`)).toBe(0)
+    })
+
+    it('a staged object replaced between validation and promotion is not promoted', async () => {
+      const data = jpeg(1500)
+      const sneaky = Object.create(bucket) as EvidenceBucket
+      sneaky.readExact = async (key, n) => {
+        const got = await bucket.readExact(key, n)
+        // Simulates a write that lands after the server read the object (bypassing the presigned URL's checksum).
+        await bucket.client.send(new PutObjectCommand({ Bucket: bucket.bucket, Key: key, Body: jpeg(n) }))
+        return got
+      }
+      const s2 = createServer(createApp(config, sneaky))
+      await new Promise<void>((done) => s2.listen(0, '127.0.0.1', done))
+      try {
+        const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
+        const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
+        await putAgain(r, data)
+        const res = await fetch(`http://127.0.0.1:${(s2.address() as AddressInfo).port}/api/evidence/finalize`, {
+          method: 'POST', headers: { authorization: `Bearer ${A.jwt}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ reservationId: r.reservationId, phase: 'move_in', roomId: room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString() }),
+        })
+        expect(res.status).toBe(422)
+        expect(((await res.json()) as Row).error.code).toBe('changed_during_upload')
+        const reservation = (await admin.from('upload_reservations').select('id').eq('id', r.reservationId)).data as Row[]
+        expect(reservation).toHaveLength(0)
+        expect(((await admin.from('evidence_items').select('id').eq('sha256', sha(data))).data as Row[])).toHaveLength(0)
+      } finally {
+        s2.close()
+      }
+    })
+
+    it('a failed promotion commits nothing and can be retried', async () => {
+      const data = jpeg(1550)
+      const broken = Object.create(bucket) as EvidenceBucket
+      broken.promote = async () => {
+        throw new Error('injected S3 copy outage')
+      }
+      const s2 = createServer(createApp(config, broken))
+      await new Promise<void>((done) => s2.listen(0, '127.0.0.1', done))
+      const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
+      const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
+      await putAgain(r, data)
+      const finalizeBody = { reservationId: r.reservationId, phase: 'move_in', roomId: room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString() }
+      const failed = await fetch(`http://127.0.0.1:${(s2.address() as AddressInfo).port}/api/evidence/finalize`, { method: 'POST', headers: { authorization: `Bearer ${A.jwt}`, 'content-type': 'application/json' }, body: JSON.stringify(finalizeBody) })
+      s2.close()
+      expect(failed.status).toBe(500)
+      expect(((await admin.from('evidence_items').select('id').eq('sha256', sha(data))).data as Row[])).toHaveLength(0)
+      const retry = await call(A.jwt, 'POST', '/api/evidence/finalize', finalizeBody)
+      expect(retry.status).toBe(200)
+    })
+
+    it('a database failure after promotion removes the promoted copy', async () => {
+      const data = jpeg(1600)
+      finalizeHooks.commit = async () => {
+        throw new Error('injected database outage')
+      }
+      try {
+        const reserve = await call(A.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
+        const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
+        await putAgain(r, data)
+        const res = await call(A.jwt, 'POST', '/api/evidence/finalize', { reservationId: r.reservationId, phase: 'move_in', roomId: room, provenance: 'live_chain', capturedAtUtc: new Date().toISOString() })
+        expect(res.status).toBe(500)
+        const permanent = ((await admin.from('upload_reservations').select('storage_key').eq('id', r.reservationId)).data as Row[])[0].storage_key
+        expect(await bucket.readExact(permanent, data.length)).toEqual({ status: 'missing' })
+        expect(((await admin.from('evidence_items').select('id').eq('sha256', sha(data))).data as Row[])).toHaveLength(0)
+      } finally {
+        finalizeHooks.commit = (run) => run()
+      }
+    })
+
+    it('staging stays empty after the whole suite of flows', async () => {
+      await sweepStorage(config, bucket, { force: true })
+      const live = ((await admin.from('upload_reservations').select('staging_key').gte('expires_at', new Date().toISOString())).data as Row[]).map((x) => x.staging_key)
+      expect((await bucket.list('tmp/')).filter((k) => !live.includes(k))).toEqual([])
+      expect(await stagedCount()).toBeLessThanOrEqual(live.length)
+    })
+  })
+
+  // ---- N2: legacy vs server-validated tokens ------------------------------------------------------------------
+
+  describe('N2: timestamp trust levels', () => {
+    it('a legacy token row (the audit reproduction: AAAA, status ok) is served as legacy_unvalidated, never validated', async () => {
+      const w = await newWorkspace(A)
+      const owner = ((await admin.from('workspaces').select('owner_id').eq('id', w.ws).single()).data as Row).owner_id
+      const legacy = ((await admin.from('evidence_items').insert({ owner_id: owner, workspace_id: w.ws, room_id: w.room, phase: 'move_in', storage_key: `${w.ws}/legacy`, sha256: 'c'.repeat(64), mime: 'image/jpeg', bytes: 10, provenance: 'live_tsa' }).select().single()).data as Row)
+      // Inserted the way a V1 row exists: no validation value given, so the migration default applies.
+      await admin.from('timestamp_tokens').insert({ owner_id: owner, evidence_item_id: legacy.id, tsa_name: 'DigiCert', tsa_url: 'http://timestamp.digicert.com', tsr_base64: 'AAAA', gen_time: '2020-01-01T00:00:01Z', status: 'ok' }).select()
+      const t = randomBytes(32).toString('base64url')
+      await A.client.from('share_links').insert({ workspace_id: w.ws, token_hash: createHash('sha256').update(t).digest('hex'), expires_at: new Date(Date.now() + 86_400_000).toISOString() }).select()
+      const snap = (await (await fetch(`${base}/api/share/${t}`)).json()) as Row
+      const item = (snap.evidence as Row[]).find((e) => e.id === legacy.id)!
+      expect(item.timestamp).toMatchObject({ tsaName: 'DigiCert', validation: 'legacy_unvalidated' })
+    })
+
+    it('a token the server verified against the file and a configured root is stored as server_validated', async () => {
+      const data = jpeg(1700)
+      const stamp = await demoAuthority()
+      const tsr = await stamp(new Uint8Array(data), { genTime: new Date(), serial: Math.floor(Math.random() * 1e9) })
+      const out = await save(data, { claim: { provenance: 'live_tsa' }, timestamp: { tsrBase64: Buffer.from(tsr).toString('base64') } })
+      const body = (await out.finalize!.json()) as Row
+      expect(body).toMatchObject({ provenance: 'live_tsa', timestamped: true })
+      const token = ((await admin.from('timestamp_tokens').select('validation, validated_at').eq('evidence_item_id', body.id)).data as Row[])[0]
+      expect(token.validation).toBe('server_validated')
+      expect(token.validated_at).not.toBeNull()
+    })
+
+    it('a genuine token for different bytes is not accepted for this file', async () => {
+      const stamp = await demoAuthority()
+      const tsr = await stamp(new Uint8Array(jpeg(500)), { genTime: new Date(), serial: Math.floor(Math.random() * 1e9) })
+      const body = (await (await save(jpeg(1750), { claim: { provenance: 'live_tsa' }, timestamp: { tsrBase64: Buffer.from(tsr).toString('base64') } })).finalize!.json()) as Row
+      expect(body.provenance).toBe('live_chain')
+      expect(body.flags).toContain('timestamp_not_verified')
+    })
+  })
+
+  // ---- N3: EXIF from the stored file ---------------------------------------------------------------------------
+
+  describe('N3: EXIF provenance comes from the file', () => {
+    const fixture = (name: string) => readFileSync(join(import.meta.dirname, '..', 'tests', 'fixtures', name))
+    const retro = (extra: Row = {}) => ({ claim: { provenance: 'retro_exif', capturedAtUtc: '2020-01-01T09:00:00.000Z', exifDateTimeOriginal: '2020-01-01T09:00:00', ...extra } })
+    const stored = async (id: string) => ((await admin.from('evidence_items').select('provenance, exif_datetime_original, flags, captured_at').eq('id', id)).data as Row[])[0]
+
+    it('a file with no EXIF date claimed as retro_exif is stored as a manually reported date', async () => {
+      const body = (await (await save(fixture('exif-stripped.jpg'), retro())).finalize!.json()) as Row
+      expect(body.provenance).toBe('retro_manual')
+      expect(body.flags).toContain('no_exif_date')
+      const row = await stored(body.id)
+      expect(row.exif_datetime_original).toBeNull()
+      expect(new Date(row.captured_at).toISOString()).toBe('2020-01-01T09:00:00.000Z')
+    })
+
+    it('malformed EXIF counts as no EXIF', async () => {
+      const malformed = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x10]), Buffer.from('Exif\0\0garbage!!'), randomBytes(600)])
+      const body = (await (await save(malformed, retro())).finalize!.json()) as Row
+      expect(body.provenance).toBe('retro_manual')
+    })
+
+    it('a fabricated EXIF value is replaced by what the file really says, and flagged', async () => {
+      const file = fixture('exif-dated.jpg')
+      const real = await readExifBytes(new Uint8Array(file))
+      expect(real.dateTimeOriginal).toBeTruthy()
+      const body = (await (await save(file, retro())).finalize!.json()) as Row
+      expect(body.provenance).toBe('retro_exif')
+      expect(body.flags).toContain('exif_claim_differs_from_file')
+      expect(body.capturedAtUtc).toBe(exifToUtcIso(real.dateTimeOriginal!, real.offset))
+      expect(new Date((await stored(body.id)).exif_datetime_original + 'Z').toISOString().slice(0, 19)).toBe(real.dateTimeOriginal)
+    })
+  })
+
+  // ---- Revoke every link ------------------------------------------------------------------------------------------
+
+  it('revoking disables every open link of the property, not only the newest', async () => {
+    const w = await newWorkspace(A)
+    const tokens = [0, 1, 2].map(() => randomBytes(32).toString('base64url'))
+    for (const t of tokens) await A.client.from('share_links').insert({ workspace_id: w.ws, token_hash: createHash('sha256').update(t).digest('hex'), expires_at: new Date(Date.now() + 86_400_000).toISOString() }).select()
+    for (const t of tokens) expect((await fetch(`${base}/api/share/${t}`)).status).toBe(200)
+    expect(await revokeAllShareLinks(A.client, w.ws)).toBe(3)
+    for (const t of tokens) expect((await fetch(`${base}/api/share/${t}`)).status).toBe(404)
+    expect(await revokeAllShareLinks(A.client, w.ws)).toBe(0) // already revoked: no duplicate events
   })
 })
