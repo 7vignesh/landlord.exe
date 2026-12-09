@@ -128,9 +128,9 @@ describe('audit screen', () => {
     expect(steps).toContain('Waiting for documents')
     const counter = screen.getAllByTestId('claim-card').find((c) => c.textContent!.includes('countertop burn'))!
     expect(within(counter).queryByTestId('claim-missing')).toBeNull()
-    // Optional prompts are labelled as such and do not change any figure.
+    // Optional suggestions (an uploaded copy of a matching invoice) do not clutter a supported charge.
     const towel = screen.getAllByTestId('claim-card').find((c) => c.textContent!.includes('towel rail'))!
-    expect(within(towel).getByTestId('claim-missing').textContent).toContain('optional; does not change the figures')
+    expect(within(towel).queryByTestId('claim-missing')).toBeNull()
   })
 
   it('recomputes the totals as soon as a claim is added', async () => {

@@ -53,7 +53,7 @@ Status legend: [x] done and tested, [~] partly done (see note), [ ] not started,
 
 ## F. Focused polish and release
 
-- [ ] F1 One review pass over landing, mobile capture, claim review, report, verify results, empty/loading/error states, accessibility (390x844 and desktop).
+- [x] F1 First review pass from screenshots at 390x844 and 1280x800 (`scripts/smoke.mjs`, light and dark): claim cards show only figure-changing prompts; stale step numbers removed; Verify page states in words with colour as backup. Further polish should come from user testing.
 - [x] F2 Playwright: 11 flows x 2 viewports, updated for V2 plus a new dispute flow (start, private PDF, export, local verification).
 - [x] F3 README rewritten; product name ClearDeposit; Amplify app and bucket identifiers unchanged.
 

@@ -41,8 +41,7 @@ export default function MoveOut() {
     <div className="grid grid-cols-1 gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow">Step 02</p>
-          <h2 className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Move-out diff</h2>
+            <h2 className="text-xl font-bold tracking-[-0.02em]">Move-out comparison</h2>
           <p className="mt-0.5 max-w-2xl text-sm text-ink-3">Pick a fixture. The move-in photo floats over your camera so the angle matches, then inspect the pair.</p>
         </div>
         <div className="min-w-40">

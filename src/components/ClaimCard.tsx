@@ -37,8 +37,8 @@ export function ClaimCard({
   onItemize: () => void
 }) {
   const { before, after } = pairFor(claim, result, evidence)
+  // Only what changes the figures is shown here; optional suggestions would turn every card amber.
   const required = result.missing.filter((m) => m.required)
-  const suggested = result.missing.filter((m) => !m.required)
   const third =
     result.pendingCents > 0
       ? { label: 'Waiting', value: result.pendingCents, tone: 'text-amber-800' }
@@ -75,14 +75,14 @@ export function ClaimCard({
         </dl>
       </div>
 
-      {(required.length > 0 || suggested.length > 0) && (
+      {required.length > 0 && (
         <div className="border-t border-hairline bg-amber-50/40 px-3.5 py-3 sm:px-4" data-testid="claim-missing">
           <p className="eyebrow flex items-center gap-1.5 text-amber-900"><FileWarning className="size-3.5" aria-hidden /> Missing for this charge</p>
           <ul className="mt-1 grid gap-1 text-sm text-ink-2">
-            {[...required, ...suggested].map((m) => (
+            {required.map((m) => (
               <li key={m.code} className="flex gap-2">
-                <span className={cn('mt-2 size-1 shrink-0 rounded-full', m.required ? 'bg-amber-600' : 'bg-ink-3')} aria-hidden />
-                <span className="min-w-0">{MISSING_TEXT[m.code]}{m.required ? '' : ' (optional; does not change the figures)'}</span>
+                <span className="mt-2 size-1 shrink-0 rounded-full bg-amber-600" aria-hidden />
+                <span className="min-w-0">{MISSING_TEXT[m.code]}</span>
               </li>
             ))}
           </ul>

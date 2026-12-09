@@ -36,8 +36,7 @@ export default function Audit() {
       <section aria-labelledby="claims-heading" className="grid grid-cols-1 gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="eyebrow">Step 03</p>
-            <h2 id="claims-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Deductions</h2>
+            <h2 id="claims-heading" className="text-xl font-bold tracking-[-0.02em]">Deductions</h2>
             <p className="mt-0.5 text-sm text-ink-3">Each charge is checked against your photos, documents and dates by fixed, published rules. The same input always gives the same figures.</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -78,12 +77,12 @@ export default function Audit() {
 
       <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-obsidian p-5 text-snow dark:border dark:border-hairline">
         <div className="min-w-0">
-          <p className="figure text-xs text-zinc-400">Step 04</p>
-          <h2 className="text-base font-semibold text-snow">Polite settlement packet</h2>
+          <p className="figure text-xs text-zinc-400">Next</p>
+          <h2 className="text-base font-semibold text-snow">Report, share and export</h2>
           <p className="mt-0.5 text-sm text-zinc-300">Photos, documents, line-by-line assessments and the refund range in one printable report, plus a bundle anyone can verify.</p>
         </div>
         <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-snow text-obsidian hover:bg-white')} data-testid="open-report">
-          <FileText aria-hidden /> Open settlement report <ArrowRight aria-hidden />
+          <FileText aria-hidden /> Open the report <ArrowRight aria-hidden />
         </Link>
       </section>
 
