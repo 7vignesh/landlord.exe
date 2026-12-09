@@ -73,9 +73,7 @@ async function tour(page, shot) {
   // 1-click demo, no login wall
   await page.getByTestId('launch-demo').click()
   await page.waitForURL('**/property/demo-unit-4b/baseline')
-  await page.getByTestId('share-status-label').waitFor()
-  const status = await page.getByTestId('share-status-label').innerText()
-  if (status !== 'Unacknowledged — Notice Sent & Logged (UTC)') throw new Error(`share status was "${status}"`)
+  await page.getByTestId('documents-panel').waitFor()
   if ((await page.getByTestId('fixture-card').count()) < 1) throw new Error('no fixture cards in the demo baseline')
   await shot('02-baseline')
 
@@ -107,7 +105,7 @@ async function tour(page, shot) {
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Move-out: ghost overlay + slider
-  await page.getByRole('link', { name: /Move-Out/ }).first().click()
+  await page.getByRole('link', { name: /^Move-out/ }).first().click()
   await page.waitForURL('**/move-out')
   await page.getByRole('button', { name: /Compare/ }).first().click()
   const slider = page.getByRole('slider', { name: /Compare Move-in and Move-out/ })
@@ -135,15 +133,15 @@ async function tour(page, shot) {
   await page.getByTestId('pair-panel').waitFor({ timeout: 30000 })
   await shot('08-moveout-pair')
 
-  // Audit
-  await page.getByRole('link', { name: /Audit/ }).first().click()
+  // Deductions
+  await page.getByRole('link', { name: /^Deductions/ }).first().click()
   await page.waitForURL('**/audit')
   await page.getByTestId('summary-bar').waitFor()
   const t = async (id) => (await page.getByTestId(id).innerText()).replace(/\s/g, '')
-  const figures = { deposit: await t('stat-deposit'), claimed: await t('stat-claimed'), disputed: await t('stat-disputed'), refund: await t('stat-refund') }
-  const expected = { deposit: '₹1,20,000', claimed: '₹55,650', disputed: '₹44,100', refund: '₹1,08,450' }
+  const figures = { deposit: await t('stat-deposit'), claimed: await t('stat-claimed'), supported: await t('stat-supported'), refund: await t('stat-refund') }
+  const expected = { deposit: '₹1,20,000', claimed: '₹55,650', supported: '₹11,550', refund: '₹94,950to₹1,08,450' }
   if (JSON.stringify(figures) !== JSON.stringify(expected)) throw new Error(`audit figures ${JSON.stringify(figures)}`)
-  for (const label of ['Approved (Reduced)', 'Disputed: Pre-Existing Defect', 'Disputed: Normal Wear & Tear', 'Disputed: Missing Itemized Invoice', 'Approved']) {
+  for (const label of ['Supported by what was provided', 'Supported after an age adjustment', 'Move-in record shows this already', 'Past its assumed useful life', 'Waiting for an itemized invoice']) {
     await page.getByText(label, { exact: true }).first().waitFor()
   }
   await shot('09-audit')
@@ -157,7 +155,7 @@ async function tour(page, shot) {
   if ((await t('stat-claimed')) !== '₹56,150') throw new Error('claimed total did not update to ₹56,150')
 
   // Itemization drawer for the painting claim
-  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request Itemization' }).click()
+  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request itemization' }).click()
   const message = await page.getByTestId('itemization-message').inputValue()
   if (!message.includes('Repainting living room and bedroom (₹18,000)') || !message.includes('invoice')) throw new Error('itemization message missing painting claim')
   await page.getByRole('button', { name: 'Copy message' }).click()
@@ -173,6 +171,8 @@ async function tour(page, shot) {
   await page.getByTestId('report').waitFor()
   if ((await t('r-final-refund')) !== '₹1,07,950') throw new Error(`refund ${await t('r-final-refund')}`)
   await shot('11-report')
+  const status = await page.getByTestId('share-status-label').innerText()
+  if (status !== 'No acknowledgement recorded. Link shared by tenant (self-logged, UTC)') throw new Error(`share status was "${status}"`)
   await page.emulateMedia({ media: 'print' })
   const navHidden = await page.evaluate(() => [...document.querySelectorAll('nav')].every((n) => !n.checkVisibility()))
   if (!navHidden) throw new Error('navigation is visible in print')
@@ -180,7 +180,7 @@ async function tour(page, shot) {
   await page.emulateMedia({ media: 'screen' })
 
   // Purge
-  await page.getByRole('link', { name: /Audit/ }).first().click()
+  await page.getByRole('link', { name: /^Deductions/ }).first().click()
   await page.getByRole('button', { name: 'Purge All Property Evidence' }).click()
   const confirm = page.getByRole('button', { name: /Purge evidence/ })
   if (!(await confirm.isDisabled())) throw new Error('purge should need the typed word')
@@ -195,6 +195,15 @@ async function tour(page, shot) {
   await page.goto(`${base}/share/demo`)
   await page.getByTestId('report').waitFor()
   await shot('13-share')
+
+  // Verify page: both samples, checked locally
+  await page.goto(`${base}/verify`)
+  await page.getByRole('button', { name: 'genuine sample' }).click()
+  if ((await page.getByTestId('axis-integrity-status').innerText()) !== 'Intact and anchored') throw new Error('genuine sample did not verify')
+  await shot('14-verify-genuine')
+  await page.getByRole('button', { name: 'tampered sample' }).click()
+  await page.getByText('Changed or damaged').waitFor()
+  await shot('15-verify-tampered')
 
   // Leaving the demo discards edits
   await page.goto(base)
@@ -231,16 +240,16 @@ await run('dark-system', { width: 390, height: 844 }, async (page, shot) => {
   if (bg !== 'rgb(12, 12, 13)') throw new Error(`dark page background was ${bg}`)
   await shot('01-landing')
   await page.getByTestId('launch-demo').click()
-  await page.getByTestId('share-status-label').waitFor()
+  await page.getByTestId('documents-panel').waitFor()
   await shot('02-baseline')
-  await page.getByRole('link', { name: /Move-Out/ }).first().click()
+  await page.getByRole('link', { name: /^Move-out/ }).first().click()
   await page.getByRole('button', { name: /Compare/ }).first().click()
   await page.getByTestId('pair-panel').waitFor()
   await shot('03-moveout')
-  await page.getByRole('link', { name: /Audit/ }).first().click()
+  await page.getByRole('link', { name: /^Deductions/ }).first().click()
   await page.getByTestId('summary-bar').waitFor()
   await shot('04-audit')
-  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request Itemization' }).click()
+  await page.getByTestId('claim-card').filter({ hasText: 'Repainting living room and bedroom' }).getByRole('button', { name: 'Request itemization' }).click()
   await page.getByTestId('itemization-message').waitFor()
   await shot('05-itemization')
   await page.keyboard.press('Escape')

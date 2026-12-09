@@ -1,5 +1,5 @@
 import { tryAccessToken } from './api'
-import { requestTimestamp, type TimestampReceipt } from './tsa/client'
+import { requestTimestamp, timestampingAvailable, type TimestampReceipt } from './tsa/client'
 import { sha256Hex } from './hash'
 import { DOCUMENT_KINDS, MAX_EVIDENCE_BYTES, sniffMime, type DocumentKind } from './evidenceKinds'
 import { prepareLiveCapture, prepareRetroImport, type LiveCaptureDeps, type LiveCaptureResult } from './capture'
@@ -7,11 +7,14 @@ import { readExif } from './exif'
 import { isAcceptedImage, readFileBytes } from './files'
 import type { WorkspaceRepository } from './repo/types'
 
-/** The demo makes no network requests, so it never asks a time authority. */
+/** The demo makes no network requests, so it never asks a time authority. Nor does anyone when none is configured. */
 function timestamperFor(repo: WorkspaceRepository): NonNullable<LiveCaptureDeps['requestTs']> {
   return repo.kind === 'demo'
     ? async () => ({ ok: false, errors: ['demo mode makes no network requests'] })
-    : async (hash) => requestTimestamp(hash, { authToken: await tryAccessToken() })
+    : async (hash) =>
+        (await timestampingAvailable())
+          ? requestTimestamp(hash, { authToken: await tryAccessToken() })
+          : { ok: false, errors: ['no time authority is configured'] }
 }
 
 /**

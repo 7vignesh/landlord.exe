@@ -2,8 +2,26 @@ import { bytesToBase64 } from '../bytes'
 import { TIMESTAMP_QUERY_CONTENT_TYPE, buildTimeStampReq, randomNonce } from './request'
 import { parseTimeStampResp, verifyTimestampResponse } from './response'
 
-/** Our own server route. It relays to DigiCert, then Sectigo (see server/routes/timestamp.ts). */
+/** Our own server route. It relays to the configured time authority (see server/routes/timestamp.ts). */
 export const TIMESTAMP_ENDPOINT = '/api/timestamp'
+
+let availability: Promise<boolean> | undefined
+
+/**
+ * Whether the server has a time authority configured, from `/api/health`, asked once per page load. When it has
+ * none, no timestamp request is made at all: capture goes straight to the labelled hash chain.
+ */
+export function timestampingAvailable(fetchFn: typeof fetch = fetch): Promise<boolean> {
+  availability ??= fetchFn('/api/health')
+    .then(async (r) => (r.ok ? Boolean(((await r.json()) as { timestamping?: boolean }).timestamping) : false))
+    .catch(() => false)
+  return availability
+}
+
+/** Tests only. */
+export function resetTimestampingAvailability(): void {
+  availability = undefined
+}
 
 export interface TimestampReceipt {
   tsaName: string

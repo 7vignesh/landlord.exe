@@ -16,8 +16,8 @@ Status legend: [x] done and tested, [~] partly done (see note), [ ] not started,
 - [x] A8 Provider configurable (`TSA_UPSTREAMS`), no built-in default, per-provider minimum interval, `/api/health` reports `timestamping`. Terms investigation: `docs/ops/tsa-terms.md`.
 - [!] A9 Provider permission. **Blocked (external):** neither DigiCert nor Sectigo documents general evidence timestamping; permission must be asked for in writing. Product falls back to the labelled hash chain until a provider is configured.
 - [x] A10 Production route check (GET only): all existing SPA routes return the shell; `/verify` 404s today (new routes must be added to `amplify.jsonc`).
-- [ ] A11 Bind acknowledgement to a packet snapshot digest (`share_events.snapshot_sha256`, computed server-side over the canonical snapshot). Needs migration (B1).
-- [ ] A12 Production smoke script `scripts/prod-smoke.mjs` (read-only) and `docs/ops/prod-smoke.md`.
+- [x] A11 Acknowledgement bound to the SHA-256 of the canonical packet content (`share_events.snapshot_sha256`, server-written). The visitor sends the digest it saw; a changed packet returns 409. Tenants still cannot insert `opened`/`acknowledged`.
+- [x] A12 `scripts/prod-smoke.mjs` (read-only) and `docs/ops/prod-smoke.md`. Not yet run against production (needs a deployment of this version first).
 
 ## E. Independent verification (primary differentiator)
 
@@ -28,34 +28,34 @@ Status legend: [x] done and tested, [~] partly done (see note), [ ] not started,
 - [x] E5 Demonstration authority for sample bundles and tests (`tests/support/testTsa.ts`); trust anchors carry `kind: demonstration`, reported as `rfc3161_demonstration`, never as independent evidence. OpenSSL accepts its tokens.
 - [x] E6 Manifest schema (`manifest.ts`) checked against `provenance.ts` labels; `verifyBundle.ts` with three axes, limitations, no network or clock; portability test pins the import graph.
 - [x] E7 Bundle assembly (`src/lib/bundle/assemble.ts`) and `VERIFY.txt` (`verifyText.ts`); a test extracts a bundle and runs every OpenSSL command in it.
-- [ ] E8 Browser export from a workspace (`buildBundle.ts`): presigned downloads, hash re-check, audit run saved, anchor via relay, download.
-- [ ] E9 Public `/verify` page, local-only processing (no network during verification, Playwright-asserted), sample valid and tampered bundles, demonstration root published at `/trust/`.
-- [ ] E10 Production trust list: real roots only after a provider is permitted (A9). Until then the production list is empty and the page says so.
+- [x] E8 Browser export (`src/lib/bundle/buildBundle.ts`): fresh presigned downloads, SHA-256 re-check (mismatch stops export), audit run saved, manifest anchored when an authority is configured, otherwise named `-UNANCHORED`. The demo downloads the prebuilt sample.
+- [x] E9 Public `/verify` page: three axes, problems list, items, limitations, OpenSSL steps; genuine and tampered samples (`scripts/gen-sample-bundles.ts`); zero requests during verification asserted in Vitest and Playwright; demonstration root at `/trust/`.
+- [!] E10 Production trust list (`src/lib/trustAnchors.ts`) is empty and the page says so. **Blocked on A9.**
 
 ## D. Claim accountability
 
-- [ ] D1 Engine v2 (`src/lib/audit/v2`): assessments not verdicts; missing invoice is `documentation_pending`, never zero; refund range (`refundIfOnlyDocumentedCents`, `refundIfPendingAllowedCents`); explicit assumptions and calculation steps; `tenancy_unknown` (no depreciation) when lease start is missing; match basis. v1 kept, frozen, exported.
-- [ ] D2 Frozen rule sets (`rules/`), golden-hash tests, rules registry used by the verifier.
-- [ ] D3 UI and report switched to v2 vocabulary; range shown with its assumptions; contextual "missing for this claim" prompts.
-- [ ] D4 Persist audit runs (input, result, rules version) when a bundle is exported.
+- [x] D1 Engine v2 (`src/lib/audit/v2`): assessments not verdicts; missing invoice is `documentation_pending`, never zero; refund range (`refundIfOnlyDocumentedCents`, `refundIfPendingAllowedCents`); explicit assumptions and calculation steps; `tenancy_unknown` (no depreciation) when lease start is missing; match basis. v1 kept, frozen, exported.
+- [x] D2 `assessment-2.0.0` pinned by golden hashes; `RULES_REGISTRY` used by the Verify page. (One rules version, config carried in the input; no separate `rules/` files needed.)
+- [x] D3 Claim cards, summary range, report, messages and landlord view use v2; missing documents shown on each charge; steps and assumptions expandable.
+- [x] D4 `audit_runs` row (input, result, rules version, hashes, bundle id) written on export.
 
 ## C. Supporting evidence (minimal)
 
-- [ ] C1 Migration: `workspaces.mode`, nullable `lease_start` for disputes, `evidence_items.kind`, `in_packet` (default off for documents), nullable `room_id` for documents, `phase 'other'`, PDF MIME, `claims.invoice_item_id`, `share_events.snapshot_sha256`. RLS script extended.
-- [ ] C2 Upload a PDF or image as a document with a kind; magic-byte check; per-workspace quota; downloads as attachment; never inline.
-- [ ] C3 Documents excluded from sharing and export unless included.
-- [ ] C4 Import-time timestamps for retroactive photos and documents (D2), when a provider is configured; label unchanged.
+- [x] C1 Migration `20261209135224`: `workspaces.mode`, nullable `lease_start` for disputes, `evidence_items.kind`, `in_packet` (default off for documents), nullable `room_id` for documents, `phase 'other'`, PDF MIME, `claims.invoice_item_id`, `share_events.snapshot_sha256`. RLS script extended.
+- [x] C2 Documents: PDF or image, type sniffed from bytes, 15 MB, quota 100 files / 300 MB per workspace (server), downloads as attachment, never rendered.
+- [x] C3 Documents private by default; include toggle; share snapshot and bundle contain only included items.
+- [x] C4 Import-time timestamps (`stamped_for = 'import'`) when an authority is configured; labels unchanged; no request at all when none is configured.
 
 ## B. Dispute-first experience
 
-- [ ] B1 Landing: Protect, Dispute, Verify; demo button unchanged.
-- [ ] B2 Start a dispute with deposit and move-out date only; mode-aware steps; existing URLs keep working; new routes added to `amplify.jsonc`.
+- [x] B1 Landing: Protect, Dispute, Verify; demo button unchanged.
+- [x] B2 `/start/:mode`; disputes need deposit and move-out date only; steps by mode; sharing moved to the report step; `/start/:mode` and `/verify` added to `amplify.jsonc`.
 
 ## F. Focused polish and release
 
 - [ ] F1 One review pass over landing, mobile capture, claim review, report, verify results, empty/loading/error states, accessibility (390x844 and desktop).
-- [ ] F2 Playwright suite updated and run locally (needs Docker and the local stack).
-- [ ] F3 README and naming (ClearDeposit; infrastructure identifiers unchanged).
+- [x] F2 Playwright: 11 flows x 2 viewports, updated for V2 plus a new dispute flow (start, private PDF, export, local verification).
+- [x] F3 README rewritten; product name ClearDeposit; Amplify app and bucket identifiers unchanged.
 
 ## Removed from scope (and why)
 

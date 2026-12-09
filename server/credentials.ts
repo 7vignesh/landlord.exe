@@ -1,6 +1,6 @@
 import type { AwsCredentialIdentity, AwsCredentialIdentityProvider } from '@aws-sdk/types'
-import { fromEnv } from '@aws-sdk/credential-providers/dist-es/fromEnv'
-import { fromHttp } from '@aws-sdk/credential-provider-http/dist-es/fromHttp/fromHttp'
+import { fromEnv } from '@aws-sdk/credential-provider-env'
+import { fromHttp } from '@aws-sdk/credential-provider-http'
 import type { ServerConfig } from './config'
 
 /**

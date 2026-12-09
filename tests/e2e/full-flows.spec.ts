@@ -55,7 +55,6 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
       await page.getByTestId('launch-demo').click()
       await expect(page).toHaveURL(/\/property\/demo-unit-4b\/baseline$/)
       await expect(page.getByRole('heading', { level: 1, name: 'Unit 4B — Move-Out Checkout Simulation' })).toBeVisible()
-      await expect(page.getByTestId('share-status-label')).toHaveText(UNACKNOWLEDGED)
     })
 
     await test.step(s('room tabs'), async () => {
@@ -71,7 +70,7 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
     })
 
     await test.step(s('before/after slider: drag and keyboard'), async () => {
-      await page.getByRole('link', { name: /Move-Out Diff/ }).click()
+      await page.getByRole('link', { name: /^Move-out/ }).click()
       await page.getByRole('button', { name: 'Compare' }).first().click()
       const handle = page.getByRole('slider', { name: 'Compare Move-in and Move-out photos' })
       await expect(handle).toHaveAttribute('aria-valuenow', '50')
@@ -153,6 +152,8 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
       await page.getByTestId('open-report').click()
       await expect(page.getByTestId('report')).toBeVisible()
       await expect(page.getByTestId('r-final-refund')).toHaveText('₹1,08,450')
+      await expect(page.getByTestId('r-refund')).toHaveText('₹94,950 to ₹1,08,450')
+      await expect(page.getByTestId('share-status-label')).toHaveText(UNACKNOWLEDGED)
       await expectNoHorizontalOverflow(page, 'report')
       await page.emulateMedia({ media: 'print' })
       // Site chrome (headers and navs outside the report) is hidden; the report's own header still prints.
@@ -165,6 +166,29 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
       await expect(page.getByTestId('print-report')).toBeHidden()
       await page.emulateMedia({ media: 'screen' })
       await expect(page.getByTestId('print-report')).toBeVisible()
+    })
+
+    await test.step(s('demo bundle: download, then verify it locally on the Verify page'), async () => {
+      const download = page.waitForEvent('download')
+      await page.getByTestId('export-bundle').click()
+      const file = await download
+      expect(file.suggestedFilename()).toBe('unit-4b-sample-bundle.zip')
+      await expect(page.getByTestId('export-result')).toContainText('demonstration authority')
+      const path = await file.path()
+      await page.goto('/verify')
+      await expect(page.getByRole('heading', { name: 'Check an evidence bundle' })).toBeVisible()
+      const requests: string[] = []
+      page.on('request', (r) => requests.push(r.url()))
+      await page.getByTestId('verify-input').setInputFiles(path)
+      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Intact and anchored')
+      await expect(page.getByTestId('axis-repro-status')).toHaveText('Figures reproduced')
+      await expect(page.getByTestId('axis-time-status')).toHaveText('Demonstration timestamps only')
+      // Checking a bundle sends nothing anywhere.
+      expect(requests).toEqual([])
+      await page.getByRole('button', { name: 'tampered sample' }).click()
+      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Changed or damaged')
+      await expect(page.getByTestId('verify-problems')).toContainText('evidence/mi-kitchen-1.svg')
+      await expectNoHorizontalOverflow(page, 'verify')
     })
 
     guards.assertClean()
@@ -246,13 +270,13 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('3 · create a property with custom deposit and lease; it persists in PostgreSQL', async () => {
-    await page.getByRole('button', { name: 'Add property' }).click()
-    await page.getByLabel('Name', { exact: true }).fill('E2E Flat 12, Green Park')
-    await page.getByLabel('Address (optional)').fill('12 Green Park Road')
-    await page.getByLabel('Lease start').fill('2023-09-01')
-    await page.getByLabel('Move-out / lease end').fill('2025-09-01')
-    await page.getByLabel('Security deposit (₹)').fill('90000')
-    await page.getByRole('button', { name: 'Create property' }).click()
+    await page.getByRole('link', { name: 'Moving in' }).click()
+    await expect(page).toHaveURL(/\/start\/protect$/)
+    await page.getByLabel('Which place?').fill('E2E Flat 12, Green Park')
+    await page.getByLabel('Move-in date').fill('2023-09-01')
+    await page.getByLabel('Lease end or expected move-out').fill('2025-09-01')
+    await page.getByLabel('Security deposit paid (₹)').fill('90000')
+    await page.getByRole('button', { name: 'Start documenting' }).click()
     await expect(page).toHaveURL(/\/property\/[0-9a-f-]{36}\/baseline$/)
     propertyId = /property\/([0-9a-f-]{36})\//.exec(page.url())![1]
     await expect(page.getByRole('heading', { level: 1, name: 'E2E Flat 12, Green Park' })).toBeVisible()
@@ -263,8 +287,8 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await expect(page.getByText('01 Sep 2023 → 01 Sep 2025').first()).toBeVisible()
     for (const room of ['Living Room', 'Kitchen', 'Bedroom', 'Bathroom']) await expect(page.getByRole('tab', { name: new RegExp(room) })).toBeVisible()
 
-    const { data } = await adminDb.from('workspaces').select('name, deposit_cents, lease_start, lease_end').eq('id', propertyId).single()
-    expect(data).toEqual({ name: 'E2E Flat 12, Green Park', deposit_cents: 9_000_000, lease_start: '2023-09-01', lease_end: '2025-09-01' })
+    const { data } = await adminDb.from('workspaces').select('name, mode, deposit_cents, lease_start, lease_end').eq('id', propertyId).single()
+    expect(data).toEqual({ name: 'E2E Flat 12, Green Park', mode: 'protect', deposit_cents: 9_000_000, lease_start: '2023-09-01', lease_end: '2025-09-01' })
     const rooms = await adminDb.from('rooms').select('name').eq('workspace_id', propertyId).order('sort')
     expect(rooms.data!.map((r) => r.name)).toEqual(['Living Room', 'Kitchen', 'Bedroom', 'Bathroom'])
 
@@ -362,7 +386,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('6 · move-out ghost overlay capture and before/after comparison', async () => {
-    await page.getByRole('link', { name: /Move-Out Diff/ }).click()
+    await page.getByRole('link', { name: /^Move-out/ }).click()
     const row = page.getByTestId('moveout-fixture').filter({ hasText: 'Living wall above sofa' })
     await row.getByRole('button', { name: 'Capture with ghost overlay' }).click()
 
@@ -469,7 +493,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('8a · public landlord link: read-only, unauthenticated, exact unacknowledged status, acknowledgement', async ({ browser }, info) => {
-    await page.getByRole('link', { name: /Baseline/ }).click()
+    await page.getByRole('link', { name: /^Report/ }).click()
     await page.getByRole('button', { name: 'Create share link' }).click()
     const linkInput = page.getByLabel('Read-only landlord share link')
     await expect(linkInput).toHaveValue(/\/share\/[A-Za-z0-9_-]{43}$/)
@@ -518,6 +542,16 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await expect(page.getByTestId('share-status-label')).toHaveText('Receipt acknowledged through the link (identity not verified) (UTC)')
     const kinds = (await adminDb.from('share_events').select('kind').eq('share_link_id', link.id).order('at_utc')).data!.map((e) => e.kind)
     expect(kinds).toEqual(['created', 'notice_sent', 'opened', 'acknowledged'])
+    // The acknowledgement names the exact packet that was on screen; the tenant could not have written it.
+    const ack = (await adminDb.from('share_events').select('snapshot_sha256').eq('share_link_id', link.id).eq('kind', 'acknowledged').single()).data!
+    expect(ack.snapshot_sha256).toMatch(/^[0-9a-f]{64}$/)
+
+    // Revoking switches the link off at once.
+    await page.getByRole('button', { name: /^Revoke/ }).click()
+    await page.getByRole('button', { name: 'Confirm revoke' }).click()
+    await expect(page.getByTestId('share-status-label')).toHaveText('Link revoked (UTC)')
+    const after = await fetch(shareUrl.replace('/share/', '/api/share/'))
+    expect(after.status).toBe(404)
   })
 
   test('8b · userB is blocked by RLS from reading or changing userA’s property and evidence', async ({ browser }, info) => {
@@ -530,7 +564,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     registerUser(emailB)
     await b.page.getByRole('button', { name: 'Create account' }).click()
     await expect(b.page.getByRole('heading', { name: 'My Properties' })).toBeVisible()
-    await expect(b.page.getByText('No properties yet')).toBeVisible()
+    await expect(b.page.getByText('Nothing here yet')).toBeVisible()
 
     // The UI: userA's property does not exist for userB.
     b.guards.allow(404)
@@ -598,8 +632,9 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
 
     await page.reload()
     await expect(page.getByTestId('privacy-card')).toContainText('0 photos held for this property')
-    await page.getByRole('link', { name: /Baseline/ }).click()
+    await page.getByRole('link', { name: /^Move-in/ }).click()
     await expect(page.getByTestId('fixture-card')).toHaveCount(0)
+    await page.getByRole('link', { name: /^Report/ }).click()
     await expect(page.getByRole('button', { name: 'Create share link' })).toBeVisible()
 
     expect((await adminDb.from('evidence_items').select('id').eq('workspace_id', propertyId)).data).toEqual([])
@@ -613,5 +648,56 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     // The old landlord link no longer opens anything.
     const res = await fetch(shareUrl.replace('/share/', '/api/share/'))
     expect(res.status).toBe(404)
+  })
+
+  test('10 · dispute without a move-in record: deductions, a private document, export and local verification', async () => {
+    await page.goto('/properties')
+    await page.getByRole('link', { name: 'Review deductions' }).click()
+    await expect(page).toHaveURL(/\/start\/dispute$/)
+    await page.getByLabel('Which place?').fill('E2E Dispute Flat')
+    await page.getByLabel('Security deposit paid (₹)').fill('50000')
+    await page.getByLabel('Move-out date').fill('2025-08-31')
+    await page.getByRole('button', { name: 'Start reviewing' }).click()
+    await expect(page).toHaveURL(/\/property\/[0-9a-f-]{36}\/audit$/)
+    const disputeId = /property\/([0-9a-f-]{36})\//.exec(page.url())![1]
+    expect((await adminDb.from('workspaces').select('mode, lease_start').eq('id', disputeId).single()).data).toEqual({ mode: 'dispute', lease_start: null })
+    await expect(page.getByRole('link', { name: /^Move-in/ })).toHaveCount(0)
+
+    await page.getByRole('button', { name: 'Add claim' }).click()
+    await page.getByLabel('What is the charge for?').fill('Carpet replacement')
+    await page.getByLabel('Type of work').selectOption({ label: 'Carpet' })
+    await page.getByLabel('Amount claimed (₹)').fill('20000')
+    await page.getByRole('button', { name: 'Add claim and audit' }).click()
+    const card = page.getByTestId('claim-card').filter({ hasText: 'Carpet replacement' })
+    await expect(card).toHaveAttribute('data-status', 'documentation_pending')
+    await card.getByText('How this was worked out').click()
+    await expect(card).toContainText('The move-in date is not known, so no age adjustment was applied')
+    expect(await ledger(page)).toEqual({ deposit: '₹50,000', claimed: '₹20,000', supported: '₹0', refund: '₹30,000to₹50,000' })
+
+    await page.getByRole('link', { name: /^Evidence/ }).click()
+    await page.getByRole('button', { name: 'Add document' }).click()
+    await page.getByLabel('What is it?').selectOption({ label: 'Deduction statement from the landlord' })
+    await page.getByLabel(/^File/).setInputFiles({ name: 'statement.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n% E2E deduction statement\n') })
+    await page.getByRole('button', { name: /Save document/ }).click()
+    await expect(page.getByTestId('document-row')).toContainText('Private')
+    const doc = (await adminDb.from('evidence_items').select('kind, in_packet, mime, phase, room_id').eq('workspace_id', disputeId).single()).data!
+    expect(doc).toEqual({ kind: 'deduction_statement', in_packet: false, mime: 'application/pdf', phase: 'other', room_id: null })
+
+    await page.getByRole('link', { name: /^Report/ }).click()
+    const download = page.waitForEvent('download')
+    await page.getByTestId('export-bundle').click()
+    const file = await download
+    // No time authority is configured locally, so the bundle is honestly marked unanchored.
+    expect(file.suggestedFilename()).toMatch(/^cleardeposit-bundle-\d{8}-[0-9a-f]{8}-UNANCHORED\.zip$/)
+    await expect(page.getByTestId('export-result')).toContainText('Not anchored')
+    expect((await adminDb.from('audit_runs').select('rules_version').eq('workspace_id', disputeId)).data).toEqual([{ rules_version: 'assessment-2.0.0' }])
+
+    const path = await file.path()
+    await page.goto('/verify')
+    await page.getByTestId('verify-input').setInputFiles(path)
+    await expect(page.getByTestId('axis-integrity-status')).toHaveText('Intact, but not anchored')
+    await expect(page.getByTestId('axis-repro-status')).toHaveText('Figures reproduced')
+    // The private document was not exported.
+    await expect(page.getByTestId('verify-item')).toHaveCount(0)
   })
 })

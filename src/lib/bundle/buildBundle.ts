@@ -13,7 +13,7 @@ import { base64ToBytes } from '../bytes'
 import { sha256Hex } from '../hash'
 import type { WorkspaceRepository, WorkspaceView } from '../repo/types'
 import { SAMPLE_BUNDLES } from '../trustAnchors'
-import { requestTimestamp } from '../tsa/client'
+import { requestTimestamp, timestampingAvailable } from '../tsa/client'
 import { assembleWithInstructions } from './assemble'
 import { bundleInputFrom, packetItems, type FetchedFile } from './fromWorkspace'
 import { BUNDLE_GENERATOR_VERSION } from './version'
@@ -76,7 +76,9 @@ export async function exportBundle(args: {
 
   progress('Timestamping the manifest…')
   const token = await tryAccessToken()
+  const available = await timestampingAvailable()
   const stamp = async (manifest: Uint8Array) => {
+    if (!available) return undefined
     const attempt = await requestTimestamp(await sha256Hex(manifest), { authToken: token })
     return attempt.ok ? base64ToBytes(attempt.receipt.tsrBase64) : undefined
   }
