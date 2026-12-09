@@ -57,3 +57,12 @@ node scripts/smoke.mjs https://handoverproof.amplify.app     # browser: demo, Ve
 
 - Weekly and after any infrastructure change: `check-bucket-posture.mjs`.
 - Monthly: HEAD the oldest evidence object.
+
+## Production run 2026-12-09 (deployment vhs6ofsw3v, commit 61c44c6)
+
+Observed on production, not locally:
+
+- A (read-only): `prod-smoke.mjs` 16/17. FAIL: `/trust/cleardeposit-demonstration-root.pem` is 404 (excluded from the upload by the `*.pem` ignore rule; fixed in e916120, **not yet deployed**). Browser `smoke.mjs`: phone, desktop, dark, theme toggle OK; public-routes FAIL: an unknown path (`/nope`) gets the CDN's plain 404 instead of the app's not-found page (cosmetic; no SPA fallback for unlisted paths).
+- B and B4: `npx tsx scripts/prod-e2e.ts` 71/71 PASS on the second run (the first run's 6 failures were missing waits in the script, fixed). Covers sign-up/sign-in/sign-out, session reload, route guard, deep link, real-browser capture and document upload from the production origin, S3 CORS preflight, staging-only URLs, ETag-conditioned promotion with exact length, SSE-S3 and SHA-256 on the permanent object, signed length longer and shorter refused by real S3, MIME spoofing, server-side EXIF, fabricated token, Data API bypass, cross-account isolation, 105 concurrent reservations (100 granted), replay after delete and after purge (permanent key stays absent; staging removed by the sweep), share snapshot binding, concurrent acknowledgements, 31-day bound, link expiry, revoke-all, dispute calculation and range, export UNANCHORED, Verify "Intact, but not anchored", figures reproduced, tampered export detected, the browser verifier sends nothing, the zero-login demo and both demo samples.
+- B4f: NOT APPLICABLE (timestamping disabled).
+- Cleanup: purge-first procedure for all 6 test identities (waited out one replay window), then identity deletion. Afterwards production held 0 users, 0 rows in every evidence table, 0 objects in the bucket.
