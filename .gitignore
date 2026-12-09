@@ -11,6 +11,8 @@ coverage/
 !.env.example
 .secrets/
 *.pem
+# Public demonstration root certificate for the OpenSSL instructions (a certificate, no key). Must ship.
+!public/trust/*.pem
 *.key
 
 # Amplify (local state, build artifacts)
