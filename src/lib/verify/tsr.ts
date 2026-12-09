@@ -167,6 +167,87 @@ function validAt(cert: pkijs.Certificate, at: Date): boolean {
   return cert.notBefore.value.getTime() <= at.getTime() && at.getTime() <= cert.notAfter.value.getTime()
 }
 
+/*
+ * The supported TSA profile (docs/trust-list.md, "Supported profile"):
+ *  - path: signer, at most 3 intermediates, root; every issuer is a CA with keyCertSign; pathLenConstraint honoured;
+ *  - keys: RSA >= 2048 or EC P-256/P-384, for every certificate in the path, not only the signer;
+ *  - certificate signatures: SHA-256/384/512 with RSA (PKCS#1 v1.5 or PSS) or ECDSA; never SHA-1 or MD5;
+ *  - critical extensions: only basicConstraints, keyUsage and extendedKeyUsage. Anything else critical (including
+ *    name constraints and policy constraints, which this verifier does not evaluate) is refused as unsupported;
+ *  - RSA-PSS: explicit SHA-2 hash, MGF1 with the same hash, salt at least the hash length, trailer field 1;
+ *  - signed attributes: each type once, each with exactly one value.
+ */
+const SUPPORTED_CRITICAL = new Set<string>([OID.basicConstraints, OID.keyUsage, OID.extKeyUsage])
+const CERT_SIGNATURE_OIDS = new Set<string>([OID.rsaPss, OID.sha256WithRsa, OID.sha384WithRsa, OID.sha512WithRsa, OID.ecdsaSha256, OID.ecdsaSha384, OID.ecdsaSha512])
+const MGF1 = '1.2.840.113549.1.1.8'
+const HASH_BYTES: Record<string, number> = { [OID.sha256]: 32, [OID.sha384]: 48, [OID.sha512]: 64 }
+type Problem = { status: TokenStatus; code: string; message: string }
+
+/** Returns a problem for unsupported or invalid RSA-PSS parameters, or undefined (also for non-PSS algorithms). */
+export function checkPssParams(alg: pkijs.AlgorithmIdentifier): Problem | undefined {
+  if (alg.algorithmId !== OID.rsaPss) return undefined
+  const bad = (message: string): Problem => ({ status: 'unsupported', code: 'unsupported_pss_parameters', message })
+  if (!alg.algorithmParams || !(alg.algorithmParams instanceof asn1js.Sequence)) return bad('RSA-PSS parameters are missing; the SHA-1 defaults are not accepted.')
+  let p: pkijs.RSASSAPSSParams
+  try {
+    p = new pkijs.RSASSAPSSParams({ schema: alg.algorithmParams })
+  } catch {
+    return bad('The RSA-PSS parameters are unreadable.')
+  }
+  const hash = p.hashAlgorithm.algorithmId
+  if (!DIGEST_OIDS.has(hash)) return bad('RSA-PSS must use SHA-256, SHA-384 or SHA-512.')
+  if (p.maskGenAlgorithm.algorithmId !== MGF1) return bad('RSA-PSS must use MGF1.')
+  let mgfHash: string | undefined
+  try {
+    mgfHash = new pkijs.AlgorithmIdentifier({ schema: p.maskGenAlgorithm.algorithmParams }).algorithmId
+  } catch {
+    mgfHash = undefined
+  }
+  if (mgfHash !== hash) return bad('RSA-PSS must use MGF1 with the same hash as the signature.')
+  if (p.trailerField !== 1) return bad('RSA-PSS trailer field must be 1.')
+  if (p.saltLength < HASH_BYTES[hash]) return bad('RSA-PSS salt is shorter than the hash.')
+  return undefined
+}
+
+/** Each signed attribute type at most once, with exactly one value. */
+export function checkSignedAttributes(attrs: readonly pkijs.Attribute[]): { code: string; message: string } | undefined {
+  const seen = new Set<string>()
+  for (const a of attrs) {
+    if (seen.has(a.type)) return { code: 'duplicate_signed_attribute', message: 'A signed attribute appears more than once.' }
+    seen.add(a.type)
+    if (a.values.length !== 1) return { code: 'multi_valued_signed_attribute', message: 'A signed attribute has more than one value.' }
+  }
+  return undefined
+}
+
+/** Enforces the supported profile over a path [signer, ...issuers, root] that PKI.js built. */
+export function checkPathProfile(path: readonly pkijs.Certificate[], genTime: Date): Problem | undefined {
+  for (const [i, cert] of path.entries()) {
+    if (!validAt(cert, genTime)) return { status: 'fail', code: 'certificate_not_valid_at_gen_time', message: 'A certificate in the path was not valid at the time the token reports.' }
+    const unknownCritical = (cert.extensions ?? []).find((e) => e.critical && !SUPPORTED_CRITICAL.has(e.extnID))
+    if (unknownCritical) return { status: 'unsupported', code: 'unsupported_critical_extension', message: `A certificate in the path has a critical extension (${unknownCritical.extnID}) this verifier does not evaluate.` }
+    const isRoot = i === path.length - 1
+    if (!isRoot) {
+      if (!CERT_SIGNATURE_OIDS.has(cert.signatureAlgorithm.algorithmId)) return { status: 'unsupported', code: 'weak_certificate_signature', message: 'A certificate in the path is signed with an algorithm this verifier does not accept (for example SHA-1).' }
+      const pss = checkPssParams(cert.signatureAlgorithm)
+      if (pss) return pss
+    }
+    if (i === 0) continue
+    const bc = extension(cert, OID.basicConstraints)?.parsedValue as pkijs.BasicConstraints | undefined
+    if (!bc?.cA) return { status: 'indeterminate', code: 'untrusted_chain', message: 'An issuing certificate in the path is not a certificate authority.' }
+    // Number of CA certificates between this one and the signer.
+    const below = i - 1
+    const pathLen = (bc as unknown as { pathLenConstraint?: number | asn1js.Integer }).pathLenConstraint
+    const limit = typeof pathLen === 'number' ? pathLen : pathLen instanceof asn1js.Integer ? pathLen.valueBlock.valueDec : undefined
+    if (limit !== undefined && below > limit) return { status: 'fail', code: 'path_length_exceeded', message: 'A certificate authority in the path issued more levels of authorities than it is allowed to.' }
+    const ku = extension(cert, OID.keyUsage)?.parsedValue as { valueBlock: { valueHexView: Uint8Array } } | undefined
+    if (ku && ((ku.valueBlock.valueHexView[0] ?? 0) & 0x04) === 0) return { status: 'fail', code: 'issuer_key_usage', message: 'An issuing certificate is not allowed to sign certificates.' }
+    const strength = keyStrength(cert)
+    if (!strength.ok) return { status: 'unsupported', code: strength.code, message: `An issuing certificate: ${strength.message}` }
+  }
+  return undefined
+}
+
 function matchesSigner(cert: pkijs.Certificate, sid: unknown): boolean {
   if (sid instanceof pkijs.IssuerAndSerialNumber) {
     return cert.issuer.isEqual(sid.issuer) && cert.serialNumber.isEqual(sid.serialNumber)
@@ -297,6 +378,10 @@ async function verify(
 
   // --- Signed attributes and signature ---------------------------------------------------------------
   const attrs = signerInfo.signedAttrs?.attributes ?? []
+  const attrProblem = checkSignedAttributes(attrs)
+  if (attrProblem) return result('fail', attrProblem.code, attrProblem.message, withSigner)
+  const pss = checkPssParams(signerInfo.signatureAlgorithm)
+  if (pss) return result('unsupported', pss.code, pss.message, withSigner)
   const ct = attrs.find((a) => a.type === OID.contentType)?.values[0] as asn1js.ObjectIdentifier | undefined
   if (ct?.valueBlock.toString() !== OID.tstInfo) return result('fail', 'content_type_attribute', 'The signed content type is not time-stamp information.', withSigner)
 
@@ -333,14 +418,9 @@ async function verify(
   const path = chain.certificatePath as pkijs.Certificate[]
   if (path.length > MAX_PATH_LENGTH) return result('unsupported', 'path_too_long', 'The certificate path is too long.', withSigner)
 
-  // PKI.js built a path; the rules are enforced here as well, so they do not depend on the library's defaults.
-  for (const [i, cert] of path.entries()) {
-    if (!validAt(cert, genTime)) return result('fail', 'certificate_not_valid_at_gen_time', 'A certificate in the path was not valid at the time the token reports.', withSigner)
-    if (i > 0) {
-      const bc = extension(cert, OID.basicConstraints)?.parsedValue as pkijs.BasicConstraints | undefined
-      if (!bc?.cA) return result('indeterminate', 'untrusted_chain', 'An issuing certificate in the path is not a certificate authority.', withSigner)
-    }
-  }
+  // PKI.js built a path; the supported profile is enforced here, so it does not depend on the library's defaults.
+  const pathProblem = checkPathProfile(path, genTime)
+  if (pathProblem) return result(pathProblem.status, pathProblem.code, pathProblem.message, withSigner)
   const rootDer = bytesToHex(new Uint8Array(path[path.length - 1].toSchema().toBER()))
   const anchor = anchorCerts.find((a) => bytesToHex(a.anchor.der) === rootDer)
   if (!anchor) return result('indeterminate', 'untrusted_chain', 'The path does not end at a trusted root.', withSigner)
