@@ -30,6 +30,8 @@ export interface FactoryOptions {
   anchorTime?: Date
   /** Edits the calculation input before it is sealed (to build inconsistent but self-consistent bundles). */
   editAuditInput?: (input: Record<string, any>) => void
+  /** Puts a tombstone (a deleted file's chain entry) before the chain photo, as after a tenant deletes an item. */
+  tombstoneBefore?: boolean
 }
 
 export async function makeBundle(options: FactoryOptions = {}) {
@@ -44,7 +46,8 @@ export async function makeBundle(options: FactoryOptions = {}) {
   const retroPhoto = enc.encode('photo imported later')
   const retroStampedPhoto = enc.encode('photo imported later and stamped at import')
   const invoicePdf = enc.encode('%PDF-1.4 invoice')
-  const chainRow = await nextChainRow(undefined, await sha(chainPhoto), '2026-12-10T09:59:00.000Z')
+  const tomb = options.tombstoneBefore ? { ...(await nextChainRow(undefined, await sha(enc.encode('a deleted photo')), '2026-12-10T09:58:00.000Z')), removed: true as const } : undefined
+  const chainRow = await nextChainRow(tomb, await sha(chainPhoto), '2026-12-10T09:59:00.000Z')
 
   const base = (id: string, data: Uint8Array): Pick<BundleEvidenceInput, 'id' | 'data' | 'roomId' | 'linkedBaselineId' | 'tags' | 'note'> => ({
     id, data, roomId: IDS.room, linkedBaselineId: null, tags: [], note: '',
@@ -57,7 +60,7 @@ export async function makeBundle(options: FactoryOptions = {}) {
     },
     {
       ...base(IDS.photoChain, chainPhoto), kind: 'photo', mime: 'image/png', acquisition: 'in_app_capture', provenance: 'live_chain', phase: 'move_in',
-      timestamp: { status: 'hash_chain', seq: 1 }, reportedDate: { value: '2026-12-10T09:59:00.000Z', source: 'device_clock', flags: [] },
+      timestamp: { status: 'hash_chain', seq: chainRow.seq }, reportedDate: { value: '2026-12-10T09:59:00.000Z', source: 'device_clock', flags: [] },
     },
     {
       ...base(IDS.photoRetro, retroPhoto), kind: 'photo', mime: 'image/jpeg', acquisition: 'imported_file', provenance: 'retro_exif', phase: 'move_in',
@@ -91,7 +94,7 @@ export async function makeBundle(options: FactoryOptions = {}) {
     generatorVersion: '2.0.0',
     workspace: { mode: 'dispute', label: 'Test flat', depositCents: 240000, leaseStart: null, moveOut: '2025-09-01' },
     evidence,
-    hashChain: [chainRow],
+    hashChain: tomb ? [tomb, chainRow] : [chainRow],
     audit: { rulesVersion: options.rulesVersion ?? 'toy-1', engineVersion: '2.0.0', input: auditInput, result: options.result ?? TOY_RULES['toy-1'](auditInput) },
     reportText: 'Settlement report (test)\n',
     sharingEvents: [{ kind: 'link_created', atUtc: '2026-12-10T10:00:00Z' }],

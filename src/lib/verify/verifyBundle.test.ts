@@ -279,3 +279,21 @@ describe('audit findings: demonstration trust, binding and malformed events', ()
     expect(r.checks.some((c) => c.id === 'manifest' && c.status === 'fail')).toBe(true)
   })
 })
+
+describe('audit finding: deleted hash-chain items', () => {
+  it('a bundle whose chain contains a deleted item verifies, says so, and lists no file for it', async () => {
+    const { zip, manifest } = await makeBundle({ tombstoneBefore: true })
+    expect(manifest.hashChain.rows.map((r) => [r.seq, r.removed ?? false])).toEqual([[1, true], [2, false]])
+    const r = await verifyBundle(zip, OPTIONS)
+    expect(codes(r)).toEqual([])
+    expect(r.integrity).toBe('verified_demonstration')
+    expect(r.checks.find((c) => c.id === 'chain')?.message).toMatch(/1 entry belongs to files the tenant deleted/)
+    expect(r.items).toHaveLength(manifest.evidence.length)
+  })
+
+  it('removing the tombstone (silently rewriting history) breaks the chain', async () => {
+    const { manifest } = await makeBundle({ tombstoneBefore: true })
+    const { verifyChain } = await import('../hash')
+    expect((await verifyChain(manifest.hashChain.rows.filter((x) => !x.removed))).ok).toBe(false)
+  })
+})
