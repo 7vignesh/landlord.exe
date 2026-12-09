@@ -70,11 +70,11 @@ Retention of staged objects:
 | Finalized, deleted or rejected upload | The server immediately, and again after the URL expires (queued) | Until the next sweep after URL expiry |
 | Replay of an old URL (after finalize, delete or purge) | The sweep: any `tmp/` object no live reservation holds | Until the next sweep (every 2 minutes per running instance, plus on evidence requests) |
 | Abandoned upload | The sweep, once the 15-minute reservation expires | Reservation lifetime plus next sweep |
-| No server instance running for a long time | Lifecycle rule below, once approved | 1 day (S3 lifecycle runs about daily) |
+| No server instance running for a long time | Lifecycle rule below | About 1 day after the object was written, plus S3's own lifecycle delay (not exact) |
 
 Staged objects are private, SSE-S3 encrypted, and covered by the same CORS (the PUT goes to the same bucket). Physical deletion of a replayed staged object is not immediate; the table above is the honest bound.
 
-### Prepared, needs approval: staging-only lifecycle rule
+### Staging-only lifecycle rule (mandatory; applied to production 2026-12-09 UTC)
 
 `ops/s3/lifecycle-with-staging.json` adds `expire-staging-uploads-after-1-day` for prefix `tmp/` only; committed evidence keys never expire. `check-bucket-posture.mjs` already allows expiry only under `tmp/`.
 
@@ -85,4 +85,4 @@ aws s3api put-bucket-lifecycle-configuration --bucket $b --lifecycle-configurati
 node scripts/check-bucket-posture.mjs $b us-east-1   # expect: note "applies to tmp/ only", OK
 ```
 
-Rationale: a backstop for staged uploads when no server instance runs the sweep. Without it the sweep alone bounds retention while the app is in use.
+Applied after saving the previous configuration to `ops/s3/previous-lifecycle-2.json`; the posture check printed OK (`ops/s3/posture-after-staging-lifecycle.txt`). It is a backstop for staged uploads when no server instance runs the sweep. S3 evaluates lifecycle rules asynchronously, about once a day, so an object can remain somewhat longer than 24 hours after it becomes eligible; this rule does not promise deletion at exactly 24 hours.

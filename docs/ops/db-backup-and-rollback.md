@@ -30,8 +30,8 @@ The Amplify migration runner applies each migration file in a single transaction
 ## Cutover sequence (each step needs your approval)
 
 1. **Preflight (mandatory):** `node scripts/migration-preflight.mjs production` must print `PREFLIGHT OK`. Stop on any FAIL.
-2. **Backup:** `aws amplifygen3 db dump --env production` (needs pg_dump 17+). Keep the file encrypted, outside the repository; it contains tenant data. Note `aws amplifygen3 restore-window` output (point-in-time window is 1 day).
-3. **Staging lifecycle (optional, separate approval):** `docs/ops/s3-retention.md`, "Prepared, needs approval".
+2. **Backup:** `aws amplifygen3 db dump --env production` (needs pg_dump 17+). Keep the file encrypted, outside the repository; it contains tenant data. Note `aws amplifygen3 backend restore-window` output (point-in-time window is about 1 day). Point-in-time recovery: `aws amplifygen3 backend restore` (into a **new branch**, never over production).
+3. **Staging lifecycle (mandatory):** the `tmp/`-only expiry rule must be in place (`node scripts/check-bucket-posture.mjs <bucket>` prints the note `applies to tmp/ only`). Applied to production on 2026-12-09 (UTC), see `docs/ops/s3-retention.md`.
 4. **Deploy code and migrations together:** `aws amplifygen3 deploy --env production` from this commit (the deploy applies pending migrations). There is a window of seconds to minutes between the migration committing and the new compute serving traffic: uploads from the old frontend fail in that window (clients get an error and can retry), nothing is corrupted. If uninterrupted uploads matter, announce a short maintenance window.
 5. **Verify:** preflight again (migration 5 applied), `node scripts/check-bucket-posture.mjs <bucket>`, `node scripts/check-built-spa.mjs <backend-url>` on the deployed build, then `docs/ops/prod-smoke.md` A and B (including B4d, the replay check).
 
@@ -41,7 +41,7 @@ The Amplify migration runner applies each migration file in a single transaction
 |---|---|---|
 | Migration fails | Runner rolls the file back (verified locally) | Fix, re-run preflight, redeploy. Old app keeps working if migration 4 also rolled back; if 4 committed and 5 failed, the old app still works (4 is additive) |
 | Migration commits, deploy of new compute fails | Old app is up against the new schema: evidence uploads fail | Redeploy the new build (`aws amplifygen3 deploy`), or roll the app back to the previous deployment **and** run the migration-5 rollback SQL only if no user wrote data since (check `select count(*) from public.upload_reservations` and tombstones) |
-| Data problem found later | | Point-in-time `restore` into a **new branch**, compare, then decide. Do not run the rollback SQL once tombstones exist (`select count(*) from public.hash_chain where deleted_at is not null` > 0): it would delete them and break chains |
+| Data problem found later | | Point-in-time `aws amplifygen3 backend restore` into a **new branch**, compare, then decide. Do not run the rollback SQL once tombstones exist (`select count(*) from public.hash_chain where deleted_at is not null` > 0): it would delete them and break chains |
 
 ### S3 after a database restore
 
