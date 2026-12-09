@@ -53,7 +53,7 @@ export async function saveLiveCapture(input: SaveLiveInput): Promise<LiveCapture
   const chainTip = await input.repo.chainTip()
   const requestTs = timestamperFor(input.repo)
   const result = await prepareLiveCapture(bytes, { chainTip, requestTs, ...input.deps })
-  await input.repo.addEvidence({
+  const saved = await input.repo.addEvidence({
     roomId: input.roomId,
     phase: input.phase,
     baselineItemId: input.baselineItemId,
@@ -68,6 +68,18 @@ export async function saveLiveCapture(input: SaveLiveInput): Promise<LiveCapture
     timestamp: result.receipt,
     chain: result.chain,
   })
+  // The server decides what is recorded (an unverified token, or a clock that disagrees with the server's, is not
+  // recorded as a live capture). Show the person what was actually saved.
+  if (saved && saved.provenance !== result.provenance) {
+    const live = saved.provenance === 'live_chain' || saved.provenance === 'live_tsa'
+    return {
+      ...result,
+      provenance: saved.provenance,
+      capturedAtUtc: saved.capturedAtUtc,
+      receipt: saved.timestamped ? result.receipt : undefined,
+      fallbackReason: live ? (result.fallbackReason ?? 'the timestamp could not be verified') : 'this device\'s clock differs from the server\'s by more than 10 minutes, so it was saved as a self-reported import',
+    }
+  }
   return result
 }
 

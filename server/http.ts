@@ -5,10 +5,36 @@ export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const SHA256_HEX = /^[0-9a-f]{64}$/
 export const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/
 
+/** API responses are JSON and never framed or cached. */
 const SECURITY_HEADERS = {
   'cache-control': 'no-store',
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+  'x-frame-options': 'DENY',
+}
+
+/**
+ * Headers for the built app when this server serves it (local production mode). connect-src allows https and the
+ * local S3 for presigned uploads. Deployed, the platform's CDN serves the app; see docs/ops/security-headers.md.
+ */
+export const APP_HEADERS = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'x-frame-options': 'DENY',
+  'permissions-policy': 'camera=(self), microphone=(), geolocation=()',
+  'content-security-policy': [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https: http://127.0.0.1:9000",
+    "font-src 'self' data:",
+    "connect-src 'self' https: http://localhost:* http://127.0.0.1:*",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
 }
 
 export function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -58,7 +84,20 @@ export function bearer(req: IncomingMessage): string {
  * TRUSTED_PROXY_HOPS (default 1) is how many proxies sit in front of this server: the address that the
  * outermost one saw is the entry that many places from the right.
  */
-export function clientIp(req: IncomingMessage, hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 1)): string {
+/**
+ * No proxy sits in front of a local server, so a forwarded-for header there is just client input and must not be
+ * believed. Deployed, one proxy (the platform's) is assumed unless TRUSTED_PROXY_HOPS says otherwise; confirm it with
+ * the production smoke plan.
+ */
+export function defaultProxyHops(env: NodeJS.ProcessEnv = process.env): number {
+  if (env.TRUSTED_PROXY_HOPS !== undefined && env.TRUSTED_PROXY_HOPS !== '') {
+    const n = Number(env.TRUSTED_PROXY_HOPS)
+    return Number.isInteger(n) && n >= 0 && n <= 5 ? n : 0
+  }
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(env.AMPLIFY_BACKEND_URL ?? '') ? 0 : 1
+}
+
+export function clientIp(req: IncomingMessage, hops = defaultProxyHops()): string {
   const entries = String(req.headers['x-forwarded-for'] ?? '')
     .split(',')
     .map((s) => s.trim())

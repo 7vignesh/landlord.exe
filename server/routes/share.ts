@@ -11,7 +11,15 @@ import { canonicalize } from '../../src/lib/verify/canonical'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
 
-const limit = rateLimiter(120, 60_000)
+/** Per caller address, per link, and one overall cap, so rotating addresses does not remove every limit. Process-local. */
+const limitByIp = rateLimiter(120, 60_000)
+const limitByToken = rateLimiter(90, 60_000)
+const limitAll = rateLimiter(1200, 60_000)
+const limit = (req: IncomingMessage, token: string) => {
+  limitAll('all')
+  limitByToken(token)
+  limitByIp(clientIp(req))
+}
 const OPEN_DEDUPE_MS = 30_000
 const iso = (v: string) => new Date(v).toISOString()
 
@@ -118,7 +126,7 @@ export function contentDigest(content: Content): string {
 
 /** GET /api/share/:token  ->  read-only packet snapshot; logs an `opened` event. */
 export async function shareRoute(req: IncomingMessage, res: ServerResponse, config: ServerConfig, bucket: EvidenceBucket, token: string) {
-  limit(clientIp(req))
+  limit(req, token)
   const { db, link, events } = await findLink(config, token)
   const content = await packetContent(db, link.workspace_id)
   const now = new Date().toISOString()
@@ -153,7 +161,7 @@ export async function shareRoute(req: IncomingMessage, res: ServerResponse, conf
  * Identity is not verified: anyone with the link can acknowledge.
  */
 export async function acknowledgeRoute(req: IncomingMessage, res: ServerResponse, config: ServerConfig, token: string) {
-  limit(clientIp(req))
+  limit(req, token)
   if (!SHARE_TOKEN.test(token)) throw new HttpError(404, 'not_found', 'This link is not valid.')
   const body = await readJson<{ snapshotSha256?: string }>(req)
   if (!body.snapshotSha256 || !SHA256_HEX.test(body.snapshotSha256)) throw new HttpError(400, 'bad_request', 'Reload the page and try again.')
@@ -162,9 +170,12 @@ export async function acknowledgeRoute(req: IncomingMessage, res: ServerResponse
   if (existing) return sendJson(res, 200, { acknowledged: true, atUtc: existing.atUtc, snapshotSha256: existing.snapshotSha256 ?? null })
   const current = contentDigest(await packetContent(db, link.workspace_id))
   if (current !== body.snapshotSha256) throw new HttpError(409, 'packet_changed', 'The tenant has updated this packet since you opened it. Reload to see the current version.')
-  const row = must<Row>(
-    await db.from('share_events').insert({ share_link_id: link.id, owner_id: link.owner_id, kind: 'acknowledged', snapshot_sha256: current }).select('at_utc').single(),
-    'record the acknowledgement',
-  )
+  const inserted = await db.from('share_events').insert({ share_link_id: link.id, owner_id: link.owner_id, kind: 'acknowledged', snapshot_sha256: current }).select('at_utc').single()
+  if (inserted.error?.code === '23505') {
+    // Another request recorded it first (unique index: one acknowledgement per link). Report that one.
+    const first = must<Row[]>(await db.from('share_events').select('at_utc, snapshot_sha256').eq('share_link_id', link.id).eq('kind', 'acknowledged').limit(1), 'read the acknowledgement')[0]
+    return sendJson(res, 200, { acknowledged: true, atUtc: iso(first.at_utc), snapshotSha256: first.snapshot_sha256 ?? null })
+  }
+  const row = must<Row>(inserted, 'record the acknowledgement')
   sendJson(res, 200, { acknowledged: true, atUtc: iso(row.at_utc), snapshotSha256: current })
 }

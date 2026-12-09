@@ -1,12 +1,14 @@
 import { exifToUtcIso, evaluateRetroFlags, type ExifInfo } from './exif'
 import { nextChainRow, sha256Hex, type ChainRow } from './hash'
+import type { Provenance } from './provenance'
 import { requestTimestamp, type TimestampReceipt } from './tsa/client'
 
 /** Tier 1: a photo taken in the app. SHA-256, then an RFC 3161 token, else the labelled hash-chain fallback. */
 export interface LiveCaptureResult {
   sha256: string
   capturedAtUtc: string
-  provenance: 'live_tsa' | 'live_chain'
+  /** What the browser prepared. After saving, saveLiveCapture replaces it with what the server actually recorded. */
+  provenance: Provenance
   receipt?: TimestampReceipt
   chain?: ChainRow
   /** Why the TSA path was not used, for the UI to explain. */

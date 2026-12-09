@@ -90,6 +90,14 @@ export interface WorkspaceView {
   storageLabel: string
 }
 
+/** What the server decided to record. A claimed live capture can come back as a different provenance. */
+export interface SavedEvidence {
+  id: string
+  provenance: Provenance
+  capturedAtUtc: string
+  timestamped: boolean
+}
+
 export interface NewEvidence {
   kind?: EvidenceKind
   /** '' for documents. */
@@ -122,7 +130,8 @@ export interface WorkspaceRepository {
   load(): Promise<WorkspaceView>
   /** The tip of the workspace's hash chain, for the Tier 1 fallback. */
   chainTip(): Promise<{ seq: number; chainHash: string } | undefined>
-  addEvidence(input: NewEvidence): Promise<void>
+  /** Returns what the server recorded, which can differ from what was requested (see server/trust.ts). The demo returns nothing. */
+  addEvidence(input: NewEvidence): Promise<SavedEvidence | void>
   updateEvidence(id: string, patch: { note?: string; tags?: string[]; inPacket?: boolean }): Promise<void>
   removeEvidence(id: string): Promise<void>
   saveClaim(claim: ClaimView): Promise<void>

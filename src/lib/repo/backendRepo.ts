@@ -12,6 +12,7 @@ import type {
   EvidenceView,
   NewEvidence,
   PurgeReceipt,
+  SavedEvidence,
   WorkspaceRepository,
   WorkspaceView,
 } from './types'
@@ -90,7 +91,7 @@ export async function createProperty(input: {
   )
   const rooms = await b.from('rooms').insert(DEFAULT_ROOM_NAMES.map((name, i) => ({ workspace_id: ws.id, name, sort: i + 1 }))).select()
   if (rooms.error) {
-    await b.from('workspaces').delete().eq('id', ws.id)
+    await apiAsUser(`/api/workspaces/${ws.id}/purge`, { body: { deleteProperty: true } }).catch(() => undefined)
     throw new Error(`Could not create the rooms: ${rooms.error.message}`)
   }
   return ws.id
@@ -140,7 +141,7 @@ export class BackendRepository implements WorkspaceRepository {
 
   async chainRows(): Promise<ChainRow[]> {
     const rows = unwrap<Row[]>(await backend().from('hash_chain').select('*').eq('workspace_id', this.workspaceId).order('seq'), 'Could not read the hash chain')
-    return rows.map((r) => ({ seq: r.seq, itemSha256: r.item_sha256, capturedAtUtc: utc(r.captured_at), prevHash: r.prev_hash, chainHash: r.chain_hash }))
+    return rows.map((r) => ({ seq: r.seq, itemSha256: r.item_sha256, capturedAtUtc: utc(r.captured_at), prevHash: r.prev_hash, chainHash: r.chain_hash, ...(r.deleted_at ? { removed: true as const } : {}) }))
   }
 
   async saveAuditRun(run: AuditRunRecord) {
@@ -252,77 +253,33 @@ export class BackendRepository implements WorkspaceRepository {
     return row ? { seq: row.seq as number, chainHash: row.chain_hash as string } : undefined
   }
 
-  async addEvidence(input: NewEvidence) {
-    const b = backend()
-    // 1. A presigned PUT under this workspace's prefix (the server checks access through RLS first).
-    const upload = await apiAsUser<{ key: string; url: string; headers: Record<string, string> }>('/api/evidence/upload-url', {
+  async addEvidence(input: NewEvidence): Promise<SavedEvidence> {
+    // 1. The server reserves quota and returns a presigned PUT for exactly this size, SHA-256 and type.
+    const upload = await apiAsUser<{ reservationId: string; key: string; url: string; headers: Record<string, string> }>('/api/evidence/upload-url', {
       body: { workspaceId: this.workspaceId, mime: input.mime, bytes: input.bytes.length, sha256: input.sha256, kind: input.kind ?? 'photo' },
     })
-    // 2. The record, as the user.
-    const item = unwrap<Row>(
-      await b
-        .from('evidence_items')
-        .insert({
-          workspace_id: this.workspaceId,
-          kind: input.kind ?? 'photo',
-          in_packet: input.inPacket ?? true,
-          room_id: input.roomId || null,
-          phase: input.phase,
-          baseline_item_id: input.baselineItemId ?? null,
-          storage_key: upload.key,
-          sha256: input.sha256,
-          mime: input.mime,
-          bytes: input.bytes.length,
-          captured_at: input.capturedAtUtc,
-          provenance: input.provenance,
-          exif_datetime_original: input.exifDateTimeOriginal ?? null,
-          exif_offset: input.exifOffset ?? null,
-          flags: input.flags,
-          tags: input.tags,
-          note: input.note || null,
-        })
-        .select()
-        .single(),
-      'Could not save the photo record',
-    )
-    try {
-      if (input.timestamp) {
-        unwrap(
-          await b.from('timestamp_tokens').insert({
-            evidence_item_id: item.id,
-            tsa_name: input.timestamp.tsaName,
-            tsa_url: input.timestamp.tsaUrl,
-            tsr_base64: input.timestamp.tsrBase64,
-            gen_time: input.timestamp.genTimeUtc,
-            stamped_for: input.timestamp.stampedFor ?? 'capture',
-            status: 'ok',
-          }),
-          'Could not save the timestamp token',
-        )
-      }
-      if (input.chain) {
-        unwrap(
-          await b.from('hash_chain').insert({
-            workspace_id: this.workspaceId,
-            evidence_item_id: item.id,
-            seq: input.chain.seq,
-            item_sha256: input.chain.itemSha256,
-            captured_at: input.chain.capturedAtUtc,
-            prev_hash: input.chain.prevHash,
-            chain_hash: input.chain.chainHash,
-          }),
-          'Could not extend the hash chain',
-        )
-      }
-      // 3. The bytes, straight to storage. Storage rejects them unless SSE-S3 and the SHA-256 match.
-      await putToStorage(upload.url, upload.headers, input.bytes)
-    } catch (error) {
-      // Removes the row (and its token and chain rows) and any object, so nothing is left half-saved.
-      await apiAsUser(`/api/evidence/${item.id}`, { method: 'DELETE' }).catch(() => undefined)
-      throw error
-    }
+    // 2. The bytes, straight to storage. Storage rejects them unless SSE-S3, the SHA-256 and the length all match.
+    await putToStorage(upload.url, upload.headers, input.bytes)
+    // 3. The server checks the stored object, decides provenance and verifies any token, then writes the record.
+    //    Nothing about trust is written by this client. An abandoned reservation expires and is cleaned up server-side.
+    return apiAsUser<SavedEvidence>('/api/evidence/finalize', {
+      body: {
+        reservationId: upload.reservationId,
+        phase: input.phase,
+        roomId: input.roomId || undefined,
+        baselineItemId: input.baselineItemId,
+        provenance: input.provenance,
+        capturedAtUtc: input.capturedAtUtc,
+        exifDateTimeOriginal: input.exifDateTimeOriginal,
+        exifOffset: input.exifOffset,
+        flags: input.flags,
+        tags: input.tags,
+        note: input.note || undefined,
+        inPacket: input.inPacket ?? (input.kind ?? 'photo') === 'photo',
+        timestamp: input.timestamp ? { tsrBase64: input.timestamp.tsrBase64 } : undefined,
+      },
+    })
   }
-
   async updateEvidence(id: string, patch: { note?: string; tags?: string[]; inPacket?: boolean }) {
     const update: Row = {}
     if (patch.note !== undefined) update.note = patch.note || null
@@ -403,9 +360,15 @@ export class BackendRepository implements WorkspaceRepository {
   }
 
   async revokeShareLink() {
-    const linkId = await this.latestLinkId()
-    if (!linkId) throw new Error('There is no share link to revoke.')
-    unwrap(await backend().from('share_events').insert({ share_link_id: linkId, kind: 'revoked' }).select(), 'Could not revoke the link')
+    // Every link for this property, not just the newest: an older link stays valid until it has its own revoked event.
+    const b = backend()
+    const links = unwrap<Row[]>(await b.from('share_links').select('id').eq('workspace_id', this.workspaceId), 'Could not read the share links')
+    if (links.length === 0) throw new Error('There is no share link to revoke.')
+    const revoked = new Set(
+      unwrap<Row[]>(await b.from('share_events').select('share_link_id').eq('kind', 'revoked').in('share_link_id', links.map((l) => l.id)), 'Could not read the link history').map((e) => e.share_link_id),
+    )
+    const open = links.filter((l) => !revoked.has(l.id))
+    if (open.length > 0) unwrap(await b.from('share_events').insert(open.map((l) => ({ share_link_id: l.id, kind: 'revoked' }))).select(), 'Could not revoke the link')
     localStorage.removeItem(tokenKey(this.workspaceId))
   }
 

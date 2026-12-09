@@ -53,7 +53,7 @@ export class EvidenceBucket {
    * A presigned PUT. The browser must send exactly these headers: SSE-S3 and the SHA-256 of the file,
    * so storage itself rejects any bytes that differ from the hash the browser sealed.
    */
-  async presignUpload(key: string, mime: string, sha256Hex: string) {
+  async presignUpload(key: string, mime: string, sha256Hex: string, bytes: number) {
     const checksum = Buffer.from(sha256Hex, 'hex').toString('base64')
     const headers = {
       'content-type': mime,
@@ -62,8 +62,13 @@ export class EvidenceBucket {
     }
     const url = await getSignedUrl(
       this.client,
-      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: mime, ServerSideEncryption: 'AES256', ChecksumSHA256: checksum }),
-      { expiresIn: this.ttl, unhoistableHeaders: new Set(['x-amz-server-side-encryption', 'x-amz-checksum-sha256']) },
+      new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: mime, ContentLength: bytes, ServerSideEncryption: 'AES256', ChecksumSHA256: checksum }),
+      {
+        expiresIn: this.ttl,
+        unhoistableHeaders: new Set(['x-amz-server-side-encryption', 'x-amz-checksum-sha256']),
+        // The signature covers the exact body length, so storage itself refuses any other size.
+        signableHeaders: new Set(['content-length']),
+      },
     )
     return { url, headers }
   }
@@ -80,6 +85,24 @@ export class EvidenceBucket {
   async head(key: string) {
     // ChecksumMode makes S3 return the stored SHA-256, so callers can prove it matches the sealed hash.
     return this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key, ChecksumMode: 'ENABLED' }))
+  }
+
+  /**
+   * Reads an object whose size is already known. Returns missing if it is not there and size (without reading the
+   * body) if its length is not exactly expectedBytes, so a wrong-sized object is never downloaded in full.
+   */
+  async readExact(key: string, expectedBytes: number): Promise<{ status: 'ok'; bytes: Uint8Array } | { status: 'missing' } | { status: 'size'; actual: number }> {
+    let length: number
+    try {
+      length = Number((await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }))).ContentLength ?? -1)
+    } catch (e) {
+      const name = (e as { name?: string }).name
+      if (name === 'NotFound' || name === 'NoSuchKey') return { status: 'missing' }
+      throw e
+    }
+    if (length !== expectedBytes) return { status: 'size', actual: length }
+    const out = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }))
+    return { status: 'ok', bytes: await out.Body!.transformToByteArray() }
   }
 
   async delete(key: string): Promise<void> {

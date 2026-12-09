@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { TrustAnchor } from '../src/lib/verify/tsr'
 
 /**
  * Server configuration.
@@ -59,6 +60,8 @@ export interface ServerConfig {
   staticDir?: string
   /** Time-stamping authorities the relay may call. Empty means timestamping is off. */
   tsaUpstreams: TsaUpstream[]
+  /** Roots that make a timestamp token count as independent evidence. Defaults to PRODUCTION_ANCHORS; tests inject their own. */
+  trustAnchors?: readonly TrustAnchor[]
   /** Lifetime of presigned URLs. */
   urlTtlSeconds: number
   local: boolean

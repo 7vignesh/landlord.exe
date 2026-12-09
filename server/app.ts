@@ -1,12 +1,12 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { extname, join, normalize, resolve } from 'node:path'
+import { extname, join, normalize, relative, resolve, isAbsolute } from 'node:path'
 import { authenticate } from './auth'
 import { HttpError } from './backend'
 import type { ServerConfig } from './config'
-import { sendError, sendJson } from './http'
+import { APP_HEADERS, sendError, sendJson } from './http'
 import { EvidenceBucket } from './s3'
-import { deleteEvidenceRoute, downloadUrlsRoute, purgeRoute, uploadUrlRoute } from './routes/evidence'
+import { deleteEvidenceRoute, downloadUrlsRoute, finalizeRoute, purgeRoute, uploadUrlRoute } from './routes/evidence'
 import { acknowledgeRoute, shareRoute } from './routes/share'
 import { timestampRoute } from './routes/timestamp'
 
@@ -26,6 +26,7 @@ export function createApp(config: ServerConfig, bucket = new EvidenceBucket(conf
       if (path === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true, timestamping: config.tsaUpstreams.length > 0 })
       if (path === '/api/timestamp' && method === 'POST') return await timestampRoute(req, res, { upstreams: config.tsaUpstreams, authenticate: (r) => authenticate(r, config) })
       if (path === '/api/evidence/upload-url' && method === 'POST') return await uploadUrlRoute(req, res, config, bucket)
+      if (path === '/api/evidence/finalize' && method === 'POST') return await finalizeRoute(req, res, config, bucket)
       if (path === '/api/evidence/urls' && method === 'POST') return await downloadUrlsRoute(req, res, config, bucket)
       let m = /^\/api\/evidence\/([^/]+)$/.exec(path)
       if (m && method === 'DELETE') return await deleteEvidenceRoute(req, res, config, bucket, m[1])
@@ -58,12 +59,20 @@ const TYPES: Record<string, string> = {
 /** Local production mode only: serve the built SPA, falling back to index.html for client routes. */
 function serveStatic(dir: string, path: string, res: ServerResponse) {
   const root = resolve(dir)
-  let file = normalize(join(root, decodeURIComponent(path)))
-  if (!file.startsWith(root)) throw new HttpError(404, 'not_found', 'Not found.')
+  let decoded: string
+  try {
+    decoded = decodeURIComponent(path)
+  } catch {
+    throw new HttpError(400, 'bad_request', 'Bad path.')
+  }
+  let file = normalize(join(root, decoded))
+  // Containment by path segments, not by string prefix: dist-server must not count as inside dist.
+  const rel = relative(root, file)
+  if (decoded.includes('\0') || rel.startsWith('..') || isAbsolute(rel)) throw new HttpError(404, 'not_found', 'Not found.')
   if (!existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html')
   res.writeHead(200, {
+    ...APP_HEADERS,
     'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-    'x-content-type-options': 'nosniff',
     'cache-control': file.includes(`${join(root, 'assets')}`) ? 'public, max-age=31536000, immutable' : 'no-cache',
   })
   createReadStream(file).pipe(res)

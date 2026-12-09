@@ -259,7 +259,10 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
     if (!verdict.ok) add('chain', 'fail', 'chain_broken', `The hash chain breaks at entry ${verdict.brokenAtSeq}: ${verdict.reason}.`)
     else if (!tipOk) add('chain', 'fail', 'chain_tip_mismatch', 'The hash chain tip does not match its last entry.')
     else if (!membersOk) add('chain', 'fail', 'chain_member_mismatch', 'An item refers to a hash chain entry for a different file.')
-    else add('chain', 'pass', 'ok', 'The hash chain is intact. It shows order within the tenant\'s own records, not an outside time.')
+    else {
+      const removed = rows.filter((r) => r.removed).length
+      add('chain', 'pass', 'ok', `The hash chain is intact. It shows order within the tenant's own records, not an outside time.${removed ? ` ${removed} ${removed === 1 ? 'entry belongs' : 'entries belong'} to files the tenant deleted; only their hashes remain, and the files are not included.` : ''}`)
+    }
   }
 
   // 7. Reproducing the calculation --------------------------------------------------------------------

@@ -37,6 +37,8 @@ export interface ChainRow {
   capturedAtUtc: string
   prevHash: string
   chainHash: string
+  /** Set when the tenant later deleted the file this row covered. The row stays so the chain is continuous; the file is gone. */
+  removed?: true
 }
 
 /** Builds the next row for a chain whose current tip is `previous` (or undefined for a new chain). */

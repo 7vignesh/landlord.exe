@@ -82,6 +82,8 @@ export interface ManifestChainRow {
   capturedAtUtc: string
   prevHash: string
   chainHash: string
+  /** The tenant deleted this entry's file. Only its hash and time remain, so that the chain stays continuous. */
+  removed?: true
 }
 
 export interface BundleManifest {
@@ -231,13 +233,16 @@ export function validateManifest(value: unknown): BundleManifest {
   }
 
   const rows = arr(chain.rows, 'hashChain.rows', 5000).map((r, i): ManifestChainRow => {
-    const x = rec(r, `hashChain.rows[${i}]`, ['seq', 'itemSha256', 'capturedAtUtc', 'prevHash', 'chainHash'])
+    const base = ['seq', 'itemSha256', 'capturedAtUtc', 'prevHash', 'chainHash']
+    const x = rec(r, `hashChain.rows[${i}]`, typeof r === 'object' && r !== null && 'removed' in r ? [...base, 'removed'] : base)
+    if ('removed' in x && x.removed !== true) fail('bad_value', `hashChain.rows[${i}].removed must be true when present.`)
     return {
       seq: int(x.seq, 'seq', 1),
       itemSha256: match(x.itemSha256, 'itemSha256', HEX64),
       capturedAtUtc: match(x.capturedAtUtc, 'capturedAtUtc', UTC),
       prevHash: match(x.prevHash, 'prevHash', HEX64),
       chainHash: match(x.chainHash, 'chainHash', HEX64),
+      ...(x.removed === true ? { removed: true as const } : {}),
     }
   })
 
