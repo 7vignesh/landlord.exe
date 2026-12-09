@@ -124,9 +124,9 @@ describe('time authority configuration', () => {
 
   it('parses TSA_UPSTREAMS and rejects malformed values', () => {
     expect(parseTsaUpstreams(undefined)).toEqual([])
-    expect(parseTsaUpstreams('[{\"name\":\"A\",\"url\":\"https://tsa.example/ts\",\"minIntervalMs\":15000}]')).toEqual([{ name: 'A', url: 'https://tsa.example/ts', minIntervalMs: 15000 }])
+    expect(parseTsaUpstreams('[{"name":"A","url":"https://tsa.example/ts","minIntervalMs":15000}]')).toEqual([{ name: 'A', url: 'https://tsa.example/ts', minIntervalMs: 15000 }])
     expect(() => parseTsaUpstreams('nope')).toThrow()
-    expect(() => parseTsaUpstreams('[{\"name\":\"A\",\"url\":\"ftp://x\"}]')).toThrow()
+    expect(() => parseTsaUpstreams('[{"name":"A","url":"ftp://x"}]')).toThrow()
   })
 })
 

@@ -1,0 +1,53 @@
+{
+  "openssl": "OpenSSL 3.2.0 23 Nov 2023 (Library: OpenSSL 3.2.0 23 Nov 2023)",
+  "results": {
+    "rsa-valid": {
+      "ok": true,
+      "detail": ""
+    },
+    "rsa-sha384-valid": {
+      "ok": true,
+      "detail": ""
+    },
+    "ec-valid": {
+      "ok": true,
+      "detail": ""
+    },
+    "evil-valid": {
+      "ok": true,
+      "detail": ""
+    },
+    "rsa-no-certs": {
+      "ok": false,
+      "detail": "80660000:error:10800080:PKCS7 routines:PKCS7_get0_signers:signer certificate not found:../openssl-3.2.0/crypto/pkcs7/pk7_smime.c:408:"
+    },
+    "rsa-no-intermediate": {
+      "ok": false,
+      "detail": "706D0000:error:17800064:time stamp routines:ts_verify_cert:certificate verify error:../openssl-3.2.0/crypto/ts/ts_rsp_verify.c:190:Verify error:unable to get local issuer certificate"
+    },
+    "rsa-cert-expired": {
+      "ok": false,
+      "detail": "845C0000:error:17800064:time stamp routines:ts_verify_cert:certificate verify error:../openssl-3.2.0/crypto/ts/ts_rsp_verify.c:190:Verify error:certificate has expired"
+    },
+    "rsa-sha1-signature": {
+      "ok": true,
+      "detail": ""
+    },
+    "rsa-bad-signature": {
+      "ok": false,
+      "detail": "B0630000:error:0200008A:rsa routines:RSA_padding_check_PKCS1_type_1:invalid padding:../openssl-3.2.0/crypto/rsa/rsa_pk1.c:79:"
+    },
+    "rsa-tampered-gentime": {
+      "ok": false,
+      "detail": "802B0000:error:10800065:PKCS7 routines:PKCS7_signatureVerify:digest failure:../openssl-3.2.0/crypto/pkcs7/pk7_doit.c:1084:"
+    },
+    "rsa-truncated": {
+      "ok": false,
+      "detail": "EC250000:error:0680008E:asn1 encoding routines:asn1_d2i_read_bio:not enough data:../openssl-3.2.0/crypto/asn1/a_d2i_fp.c:216:"
+    },
+    "not-der": {
+      "ok": false,
+      "detail": "1C120000:error:0680008E:asn1 encoding routines:asn1_d2i_read_bio:not enough data:../openssl-3.2.0/crypto/asn1/a_d2i_fp.c:216:"
+    }
+  }
+}

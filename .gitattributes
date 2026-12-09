@@ -6,3 +6,4 @@ src/lib/demo/assets.generated.ts text eol=lf
 *.zip binary
 *.tsr binary
 *.der binary
+*.pk8 binary
