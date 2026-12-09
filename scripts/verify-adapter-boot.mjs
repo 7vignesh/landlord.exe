@@ -1,8 +1,7 @@
 // Boots the real, unpatched adapter launcher (.amplify/compute/default/index.js) the way
 // Amplify does: AWS_LAMBDA_HTTP_ENDPOINT points at the port, and the server must start listening.
-// Usage: npx tsx scripts/verify-adapter-boot.mjs   (tsx: it imports TypeScript sources)
+// Usage: node scripts/verify-adapter-boot.mjs
 import { spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -47,20 +46,12 @@ if (!healthy) {
 }
 
 try {
-  const { buildTimeStampReq, randomNonce } = await import('../src/lib/tsa/request.ts')
-  const { verifyTimestampResponse } = await import('../src/lib/tsa/response.ts')
-  const hash = createHash('sha256').update('adapter-boot-check').digest('hex')
-  const req = buildTimeStampReq(hash, randomNonce())
-  const res = await fetch(`${base}/api/timestamp`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/timestamp-query' },
-    body: req.der,
-  })
-  if (res.status !== 200) throw new Error(`/api/timestamp returned HTTP ${res.status}: ${await res.text()}`)
-  const tsr = new Uint8Array(await res.arrayBuffer())
-  const check = verifyTimestampResponse(tsr, { sha256Hex: hash, nonceHex: req.nonceHex })
-  if (!check.ok) throw new Error(`timestamp failed verification: ${JSON.stringify(check)}`)
-  console.log(JSON.stringify({ health: '200', timestamp: `valid RFC 3161 (${res.headers.get('x-tsa-name')})`, launcherLog: log.join('').trim() }, null, 2))
+  // No network call to any time authority: the relay must refuse unauthenticated callers and report that none is configured.
+  const health = await (await fetch(`${base}/api/health`)).json()
+  if (health.ok !== true || health.timestamping !== false) throw new Error(`unexpected health: ${JSON.stringify(health)}`)
+  const res = await fetch(`${base}/api/timestamp`, { method: 'POST', headers: { 'content-type': 'application/timestamp-query' }, body: new Uint8Array(40) })
+  if (res.status !== 401) throw new Error(`/api/timestamp without a token returned HTTP ${res.status}, expected 401`)
+  console.log(JSON.stringify({ health, timestampWithoutToken: res.status, launcherLog: log.join('').trim() }, null, 2))
 } finally {
   child.kill()
 }

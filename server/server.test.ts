@@ -4,9 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildTimeStampReq } from '../src/lib/tsa/request'
 import { fakeTimeStampResponse } from '../src/lib/tsa/testing'
 import { createApp } from './app'
-import { timestampRoute, TSA_UPSTREAMS } from './routes/timestamp'
+import { timestampRoute } from './routes/timestamp'
 import { HttpError } from './backend'
-import type { ServerConfig } from './config'
+import { parseTsaUpstreams, type ServerConfig } from './config'
 import { clientIp } from './http'
 import type { EvidenceBucket } from './s3'
 
@@ -18,6 +18,7 @@ const config: ServerConfig = {
   publishableKey: 'hpk_v1.local',
   bucket: 'test',
   region: 'us-east-1',
+  tsaUpstreams: [],
   urlTtlSeconds: 300,
   local: true,
 }
@@ -30,6 +31,10 @@ async function serve(handler: Parameters<typeof createServer>[1]): Promise<{ url
 }
 
 const asUser = async () => ({ userId: 'user-1' })
+const UPSTREAMS = [
+  { name: 'Alpha', url: 'http://tsa-alpha.test' },
+  { name: 'Beta', url: 'http://tsa-beta.test' },
+]
 const authHeader = { authorization: 'Bearer test.jwt.value' }
 const failOnError = (e: { status?: number }, res: import('node:http').ServerResponse) => {
   res.writeHead(e.status ?? 500)
@@ -41,19 +46,19 @@ describe('POST /api/timestamp relay', () => {
     const calls: string[] = []
     const upstream: typeof fetch = async (url) => {
       calls.push(String(url))
-      if (String(url).includes('digicert')) return new Response('down', { status: 503 })
+      if (String(url).includes('alpha')) return new Response('down', { status: 503 })
       return new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit)
     }
-    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: UPSTREAMS, fetchFn: upstream, authenticate: asUser }).catch((e) => failOnError(e, res)))
     const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query', ...authHeader }, body: buildTimeStampReq(HASH, Uint8Array.of(1, 2)).der as BodyInit })
     server.close()
     expect(res.status).toBe(200)
-    expect(res.headers.get('x-tsa-name')).toBe('Sectigo')
-    expect(calls).toEqual(TSA_UPSTREAMS.map((t) => t.url))
+    expect(res.headers.get('x-tsa-name')).toBe('Beta')
+    expect(calls).toEqual(UPSTREAMS.map((t) => t.url))
   })
 
   it('is not an open relay: it refuses anything but a small SHA-256 TimeStampReq', async () => {
-    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: UPSTREAMS, authenticate: asUser }).catch((e) => failOnError(e, res)))
     const post = (body: BodyInit, type = 'application/timestamp-query') => fetch(url, { method: 'POST', headers: { 'content-type': type, ...authHeader }, body })
     const results = [
       (await post('hello')).status,
@@ -70,7 +75,7 @@ describe('POST /api/timestamp relay', () => {
     const reject = async () => {
       throw new HttpError(401, 'unauthorized', 'Your session has expired. Sign in again.')
     }
-    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: reject }).catch((e) => failOnError(e, res)))
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: UPSTREAMS, fetchFn: upstream, authenticate: reject }).catch((e) => failOnError(e, res)))
     const body = buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit
     const headers = { 'content-type': 'application/timestamp-query' }
     const noToken = await fetch(url, { method: 'POST', headers, body })
@@ -82,7 +87,7 @@ describe('POST /api/timestamp relay', () => {
 
   it('limits each user separately from the address, so one account cannot exhaust the relay', async () => {
     const upstream: typeof fetch = async () => new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit)
-    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: async () => ({ userId: 'busy-user' }) }).catch((e) => failOnError(e, res)))
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: UPSTREAMS, fetchFn: upstream, authenticate: async () => ({ userId: 'busy-user' }) }).catch((e) => failOnError(e, res)))
     const body = buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit
     const statuses: number[] = []
     for (let i = 0; i < 45; i++) {
@@ -91,6 +96,37 @@ describe('POST /api/timestamp relay', () => {
     server.close()
     expect(statuses.slice(0, 40).every((s) => s === 200)).toBe(true)
     expect(statuses.slice(40)).toEqual([429, 429, 429, 429, 429])
+  })
+})
+
+describe('time authority configuration', () => {
+  it('has no built-in authority: with none configured nothing is called and the caller falls back', async () => {
+    let called = 0
+    const upstream: typeof fetch = async () => (called++, new Response('x'))
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: [], fetchFn: upstream, authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query', ...authHeader }, body: buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit })
+    server.close()
+    expect(res.status).toBe(503)
+    expect(called).toBe(0)
+  })
+
+  it('skips an authority that asked clients to wait between requests', async () => {
+    const calls: string[] = []
+    const upstream: typeof fetch = async (u) => (calls.push(String(u)), new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit))
+    const slow = [{ name: 'Slow', url: 'http://tsa-slow.test', minIntervalMs: 60_000 }, { name: 'Beta', url: 'http://tsa-beta.test' }]
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { upstreams: slow, fetchFn: upstream, authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const post = () => fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query', ...authHeader }, body: buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit })
+    const first = await post()
+    const second = await post()
+    server.close()
+    expect([first.headers.get('x-tsa-name'), second.headers.get('x-tsa-name')]).toEqual(['Slow', 'Beta'])
+  })
+
+  it('parses TSA_UPSTREAMS and rejects malformed values', () => {
+    expect(parseTsaUpstreams(undefined)).toEqual([])
+    expect(parseTsaUpstreams('[{\"name\":\"A\",\"url\":\"https://tsa.example/ts\",\"minIntervalMs\":15000}]')).toEqual([{ name: 'A', url: 'https://tsa.example/ts', minIntervalMs: 15000 }])
+    expect(() => parseTsaUpstreams('nope')).toThrow()
+    expect(() => parseTsaUpstreams('[{\"name\":\"A\",\"url\":\"ftp://x\"}]')).toThrow()
   })
 })
 

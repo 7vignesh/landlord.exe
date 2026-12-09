@@ -11,6 +11,40 @@ import { join } from 'node:path'
  * Local: the same variables from `aws amplifygen3 local run`, plus MinIO (S3-compatible) details read
  * from `.secrets/minio.env`, which `npm run storage:up` creates.
  */
+export interface TsaUpstream {
+  name: string
+  url: string
+  /** Minimum gap between requests to this authority, for providers that ask scripted clients to wait. */
+  minIntervalMs?: number
+}
+
+/**
+ * RFC 3161 authorities the relay may call, from TSA_UPSTREAMS (a JSON array of { name, url, minIntervalMs? }).
+ * There is deliberately no built-in default: a public endpoint being reachable is not permission to use it for
+ * evidence timestamping, so a provider is used only when the operator has chosen one. With none configured,
+ * capture falls back to the labelled hash chain and nothing is called externally.
+ */
+export function parseTsaUpstreams(raw: string | undefined): TsaUpstream[] {
+  if (!raw?.trim()) return []
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new Error('TSA_UPSTREAMS must be a JSON array of { name, url, minIntervalMs? }.')
+  }
+  if (!Array.isArray(parsed)) throw new Error('TSA_UPSTREAMS must be a JSON array.')
+  return parsed.map((entry, i) => {
+    const e = entry as Partial<TsaUpstream>
+    if (typeof e?.name !== 'string' || !e.name || typeof e.url !== 'string' || !/^https?:\/\//.test(e.url)) {
+      throw new Error(`TSA_UPSTREAMS[${i}] needs a name and an http(s) url.`)
+    }
+    if (e.minIntervalMs !== undefined && (!Number.isInteger(e.minIntervalMs) || e.minIntervalMs < 0)) {
+      throw new Error(`TSA_UPSTREAMS[${i}].minIntervalMs must be a non-negative integer.`)
+    }
+    return { name: e.name, url: e.url, ...(e.minIntervalMs ? { minIntervalMs: e.minIntervalMs } : {}) }
+  })
+}
+
 export interface ServerConfig {
   port: number
   host: string
@@ -23,6 +57,8 @@ export interface ServerConfig {
   s3Credentials?: { accessKeyId: string; secretAccessKey: string }
   /** Serve the built SPA from this folder (local production mode). The Amplify adapter serves it when deployed. */
   staticDir?: string
+  /** Time-stamping authorities the relay may call. Empty means timestamping is off. */
+  tsaUpstreams: TsaUpstream[]
   /** Lifetime of presigned URLs. */
   urlTtlSeconds: number
   local: boolean
@@ -63,6 +99,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, cwd = process.c
         ? { accessKeyId: minio.MINIO_ROOT_USER, secretAccessKey: minio.MINIO_ROOT_PASSWORD }
         : undefined,
     staticDir: env.SERVE_STATIC,
+    tsaUpstreams: parseTsaUpstreams(env.TSA_UPSTREAMS),
     urlTtlSeconds: 300,
     local,
   }

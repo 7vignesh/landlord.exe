@@ -1,18 +1,18 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { HttpError } from '../backend'
+import type { TsaUpstream } from '../config'
 import { clientIp, rateLimiter, readBody } from '../http'
 import { TAG, expectTag, readChildren, readTlv } from '../../src/lib/tsa/der'
 
-/** Public RFC 3161 time-stamping authorities, tried in order. Only the hash ever reaches them. */
-export const TSA_UPSTREAMS = [
-  { name: 'DigiCert', url: 'http://timestamp.digicert.com' },
-  { name: 'Sectigo', url: 'http://timestamp.sectigo.com' },
-] as const
+/** The last time each authority was called, for providers that ask clients to space requests out. */
+const lastCall = new Map<string, number>()
 
 const limitByIp = rateLimiter(120, 60_000)
 const limitByUser = rateLimiter(40, 60_000)
 
 export interface TimestampDeps {
+  /** The configured authorities, in order of preference. Only the hash ever reaches them. */
+  upstreams: readonly TsaUpstream[]
   fetchFn?: typeof fetch
   /** Resolves the signed-in user's id, or throws 401. */
   authenticate: (req: IncomingMessage) => Promise<{ userId: string }>
@@ -44,12 +44,22 @@ export async function timestampRoute(req: IncomingMessage, res: ServerResponse, 
   if (!req.headers.authorization) throw new HttpError(401, 'unauthorized', 'Sign in to timestamp evidence.')
   const { userId } = await deps.authenticate(req)
   limitByUser(userId)
+  if (deps.upstreams.length === 0) {
+    throw new HttpError(503, 'tsa_not_configured', 'No time authority is configured, so this evidence is recorded in the hash chain instead.')
+  }
   if (req.headers['content-type'] !== 'application/timestamp-query') throw new HttpError(415, 'unsupported_media_type', 'Send application/timestamp-query.')
   const body = await readBody(req, 512)
   assertTimeStampReq(body)
 
   const failures: string[] = []
-  for (const tsa of TSA_UPSTREAMS) {
+  for (const tsa of deps.upstreams) {
+    const gap = tsa.minIntervalMs ?? 0
+    const now = Date.now()
+    if (gap > 0 && now - (lastCall.get(tsa.url) ?? 0) < gap) {
+      failures.push(`${tsa.name}: waiting between requests`)
+      continue
+    }
+    lastCall.set(tsa.url, now)
     try {
       const upstream = await fetchFn(tsa.url, {
         method: 'POST',

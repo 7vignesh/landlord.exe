@@ -23,8 +23,8 @@ export function createApp(config: ServerConfig, bucket = new EvidenceBucket(conf
     const path = url.pathname
     const method = req.method ?? 'GET'
     try {
-      if (path === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true })
-      if (path === '/api/timestamp' && method === 'POST') return await timestampRoute(req, res, { authenticate: (r) => authenticate(r, config) })
+      if (path === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true, timestamping: config.tsaUpstreams.length > 0 })
+      if (path === '/api/timestamp' && method === 'POST') return await timestampRoute(req, res, { upstreams: config.tsaUpstreams, authenticate: (r) => authenticate(r, config) })
       if (path === '/api/evidence/upload-url' && method === 'POST') return await uploadUrlRoute(req, res, config, bucket)
       if (path === '/api/evidence/urls' && method === 'POST') return await downloadUrlsRoute(req, res, config, bucket)
       let m = /^\/api\/evidence\/([^/]+)$/.exec(path)
