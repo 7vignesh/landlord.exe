@@ -16,6 +16,7 @@ type State = { kind: 'idle' } | { kind: 'working'; name: string } | { kind: 'don
 
 const INTEGRITY: Record<Integrity, { tone: BadgeTone; title: string; body: string }> = {
   verified_anchored: { tone: 'emerald', title: 'Intact and anchored', body: 'Every file matches the manifest, and the manifest itself has a valid timestamp, so the files and their list cannot have been swapped together since.' },
+  verified_demonstration: { tone: 'amber', title: 'Demonstration only — not independently timestamped', body: 'The files match the manifest, so the contents are intact. The timestamp comes from a test key that is public, so anyone could have made it. It shows nothing about when this bundle was really made.' },
   verified_unanchored: { tone: 'amber', title: 'Intact, but not anchored', body: 'Every file matches the manifest, but the manifest has no timestamp that this page can check. Someone could have replaced files and manifest together.' },
   failed: { tone: 'rose', title: 'Changed or damaged', body: 'Something in the bundle does not match what was recorded when it was made. Details below.' },
   indeterminate: { tone: 'slate', title: 'Could not be checked', body: 'The bundle uses a format or feature this verifier does not accept. That is not proof of tampering. Details below.' },

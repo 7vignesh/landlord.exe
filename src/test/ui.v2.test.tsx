@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -32,7 +32,7 @@ describe('verify page (public, local-only)', () => {
     renderApp('/verify')
     await userEvent.click(await screen.findByRole('button', { name: 'genuine sample' }))
     const result = await screen.findByTestId('verify-result', undefined, { timeout: 15_000 })
-    expect(within(result).getByTestId('axis-integrity-status').textContent).toBe('Intact and anchored')
+    expect(within(result).getByTestId('axis-integrity-status').textContent).toBe('Demonstration only — not independently timestamped')
     expect(within(result).getByTestId('axis-repro-status').textContent).toBe('Figures reproduced')
     expect(within(result).getByTestId('axis-time-status').textContent).toBe('Demonstration timestamps only')
     expect(result.textContent).toContain('This is a demonstration bundle')

@@ -2,6 +2,7 @@
 import { assembleWithInstructions, type BundleEvidenceInput, type BundleInput } from '../../src/lib/bundle/assemble'
 import { buildVerifyText } from '../../src/lib/bundle/verifyText'
 import { nextChainRow } from '../../src/lib/hash'
+import { canonicalize } from '../../src/lib/verify/canonical'
 import { demoAuthority } from './testTsa'
 
 const enc = new TextEncoder()
@@ -27,6 +28,8 @@ export interface FactoryOptions {
   result?: Uint8Array
   stampItem?: (data: Uint8Array) => Promise<Uint8Array>
   anchorTime?: Date
+  /** Edits the calculation input before it is sealed (to build inconsistent but self-consistent bundles). */
+  editAuditInput?: (input: Record<string, any>) => void
 }
 
 export async function makeBundle(options: FactoryOptions = {}) {
@@ -70,7 +73,18 @@ export async function makeBundle(options: FactoryOptions = {}) {
       timestamp: { status: 'none' }, reportedDate: { value: '2025-09-05T12:00:00.000Z', source: 'document_date', flags: [] },
     },
   ]
-  const auditInput = enc.encode('{"claims":[]}')
+  const auditObject: Record<string, any> = {
+    schema: 'cleardeposit.audit-input/2',
+    rulesVersion: options.rulesVersion ?? 'toy-1',
+    config: { itemizationThresholdCents: 100000, usefulLifeMonths: {}, applyDepreciation: true },
+    lease: { startISO: null, endISO: '2025-09-01', depositCents: 240000 },
+    claims: [],
+    evidence: evidence
+      .map((e) => ({ id: e.id, kind: e.kind, roomId: e.roomId, phase: e.phase, tags: [...e.tags].sort(), tier: e.provenance.startsWith('live') ? 1 : 2 }))
+      .sort((a, b) => (a.id < b.id ? -1 : 1)),
+  }
+  options.editAuditInput?.(auditObject)
+  const auditInput = enc.encode(canonicalize(auditObject))
   const input: BundleInput = {
     bundleId: IDS.bundle,
     createdAtUtc: '2026-12-10T10:00:05Z',

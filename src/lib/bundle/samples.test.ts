@@ -12,7 +12,7 @@ const options = { referenceTimeUtc: '2026-12-09T00:00:00Z', anchors: VERIFIER_AN
 describe('the committed sample bundles, checked exactly as the Verify page checks them', () => {
   it('the genuine sample verifies on all three axes, as demonstration evidence', async () => {
     const r = await verifyBundle(read('unit-4b-sample-bundle.zip'), options)
-    expect(r.integrity).toBe('verified_anchored')
+    expect(r.integrity).toBe('verified_demonstration')
     expect(r.anchor).toMatchObject({ status: 'pass', kind: 'demonstration' })
     expect(r.reproducibility).toBe('reproduced')
     const byId = Object.fromEntries(r.items.map((i) => [i.id, i.timeEvidence]))

@@ -28,7 +28,7 @@ describe('verifyBundle: a genuine bundle', () => {
     const { zip } = await makeBundle()
     const r = await verifyBundle(zip, OPTIONS)
     expect(codes(r)).toEqual([])
-    expect(r.integrity).toBe('verified_anchored')
+    expect(r.integrity).toBe('verified_demonstration')
     expect(r.anchor).toMatchObject({ status: 'pass', existedByUtc: '2026-12-10T10:00:06Z', kind: 'demonstration' })
     expect(r.reproducibility).toBe('reproduced')
 
@@ -169,13 +169,13 @@ describe('verifyBundle: missing or unverifiable material is never a pass', () =>
     const r = await verifyBundle((await makeBundle({ rulesVersion: 'future-9' })).zip, OPTIONS)
     expect(r.reproducibility).toBe('not_reproducible')
     expect(codes(r)).toContain('unknown_rules_version')
-    expect(r.integrity).toBe('verified_anchored')
+    expect(r.integrity).toBe('verified_demonstration')
   })
 
   it('a stored result that the rules do not reproduce is a mismatch', async () => {
     const r = await verifyBundle((await makeBundle({ result: enc.encode('{"total":999}') })).zip, OPTIONS)
     expect(r.reproducibility).toBe('mismatch')
-    expect(r.integrity).toBe('verified_anchored')
+    expect(r.integrity).toBe('verified_demonstration')
   })
 
   it('malformed archives fail without throwing', async () => {
@@ -225,3 +225,57 @@ describe('VERIFY.txt: the OpenSSL instructions work on a real exported bundle', 
   })
 })
 
+
+describe('audit findings: demonstration trust, binding and malformed events', () => {
+  it('a bundle signed with the public demo key never gets the production anchored result', async () => {
+    const r = await verifyBundle((await makeBundle({ anchorTime: new Date('2020-01-01T00:00:00Z') })).zip, OPTIONS)
+    expect(r.integrity).toBe('verified_demonstration')
+    expect(r.integrity).not.toBe('verified_anchored')
+    expect(r.anchor.kind).toBe('demonstration')
+  })
+
+  it('the same bundle under a production-kind root is verified_anchored', async () => {
+    const r = await verifyBundle((await makeBundle()).zip, { ...OPTIONS, anchors: [{ ...DEMO_ANCHOR, kind: 'production' }] })
+    expect(r.integrity).toBe('verified_anchored')
+  })
+
+  it('flags an audit input whose deposit contradicts the manifest, even though the result reproduces from it', async () => {
+    const { zip } = await makeBundle({ editAuditInput: (i) => { i.lease.depositCents = 999999 } })
+    const r = await verifyBundle(zip, OPTIONS)
+    expect(r.reproducibility).toBe('mismatch')
+    expect(r.checks.some((c) => c.code === 'input_manifest_mismatch' && /deposit/.test(c.message))).toBe(true)
+  })
+
+  it('flags an audit input that upgrades a Tier 2 item to Tier 1', async () => {
+    const { zip } = await makeBundle({ editAuditInput: (i) => { i.evidence.find((e: { id: string }) => e.id === IDS.photoRetro).tier = 1 } })
+    const r = await verifyBundle(zip, OPTIONS)
+    expect(r.reproducibility).toBe('mismatch')
+    expect(r.checks.some((c) => c.code === 'input_manifest_mismatch' && /tier/.test(c.message))).toBe(true)
+  })
+
+  it('flags evidence ids, phases, tags and invoice references that the manifest does not have', async () => {
+    const { zip } = await makeBundle({
+      editAuditInput: (i) => {
+        i.evidence.push({ id: 'ghost-1', kind: 'photo', roomId: null, phase: 'move_in', tags: [], tier: 1 })
+        i.evidence[0].phase = 'move_out'
+        i.evidence[1].tags = ['stain']
+        i.claims.push({ id: 'c1', invoiceItemId: 'nope' })
+        i.evidence = i.evidence.filter((e: { id: string }) => e.id !== IDS.invoice)
+      },
+    })
+    const msgs = (await verifyBundle(zip, OPTIONS)).checks.filter((c) => c.code === 'input_manifest_mismatch').map((c) => c.message).join('\n')
+    expect(msgs).toMatch(/ghost-1/)
+    expect(msgs).toMatch(/phase/)
+    expect(msgs).toMatch(/tags/)
+    expect(msgs).toMatch(/nope/)
+    expect(msgs).toMatch(new RegExp(IDS.invoice))
+  })
+
+  it('a null sharing event gives a reason-coded result, not an exception', async () => {
+    const { zip, manifest } = await makeBundle()
+    const bad = { ...manifest, sharing: { ...manifest.sharing, events: [null] } }
+    const r = await verifyBundle(edit(zip, (f) => f.set('manifest.json', enc.encode(canonicalize(bad)))), OPTIONS)
+    expect(r.integrity).toBe('failed')
+    expect(r.checks.some((c) => c.id === 'manifest' && c.status === 'fail')).toBe(true)
+  })
+})

@@ -264,7 +264,7 @@ export function validateManifest(value: unknown): BundleManifest {
     },
     sharing: {
       events: arr(sharing.events, 'sharing.events', 200).map((ev, i) => {
-        const x = ev as Rec
+        const x = (typeof ev === 'object' && ev !== null ? ev : {}) as Rec
         const known = rec(ev, `sharing.events[${i}]`, 'snapshotSha256' in x ? ['kind', 'atUtc', 'snapshotSha256'] : ['kind', 'atUtc'])
         return {
           kind: str(known.kind, 'kind', 40),

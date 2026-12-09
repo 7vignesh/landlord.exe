@@ -40,7 +40,7 @@ describe('verifier portability', () => {
   })
 
   it('stays inside a small set of pure modules (no repository, backend, React or app state)', () => {
-    expect(graph.files).toEqual(['lib/bytes.ts', 'lib/hash.ts', 'lib/provenance.ts', 'lib/verify/canonical.ts', 'lib/verify/manifest.ts', 'lib/verify/tsr.ts', 'lib/verify/verifyBundle.ts', 'lib/verify/zip.ts'])
+    expect(graph.files).toEqual(['lib/bytes.ts', 'lib/hash.ts', 'lib/provenance.ts', 'lib/verify/binding.ts', 'lib/verify/canonical.ts', 'lib/verify/manifest.ts', 'lib/verify/tsr.ts', 'lib/verify/verifyBundle.ts', 'lib/verify/zip.ts'])
   })
 
   it('uses no browser globals, network, process, clock or randomness', () => {

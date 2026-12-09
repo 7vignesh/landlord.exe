@@ -14,12 +14,17 @@
 import { bytesToHex } from '../bytes'
 import { sha256Hex, verifyChain } from '../hash'
 import { PROVENANCE_LABELS } from '../provenance'
+import { auditInputMismatches } from './binding'
 import { ANCHOR_PATH, MANIFEST_PATH, ManifestError, parseManifest, type BundleManifest, type ManifestEvidence } from './manifest'
 import { verifyTimestampToken, type TokenResult, type TrustAnchor } from './tsr'
 import { DEFAULT_ZIP_LIMITS, ZipError, readZip, type ZipLimits } from './zip'
 
 export type CheckStatus = 'pass' | 'fail' | 'indeterminate' | 'unsupported' | 'not_applicable'
-export type Integrity = 'verified_anchored' | 'verified_unanchored' | 'failed' | 'indeterminate'
+/**
+ * erified_demonstration: contents match and the manifest carries a token from the public demonstration authority.
+ * Anyone can produce that, so it is never presented as erified_anchored (independent timestamp).
+ */
+export type Integrity = 'verified_anchored' | 'verified_demonstration' | 'verified_unanchored' | 'failed' | 'indeterminate'
 export type TimeEvidence =
   | 'rfc3161_verified' // token checks out and leads to a configured production root
   | 'rfc3161_demonstration' // token checks out under the throwaway sample authority; not independent evidence
@@ -137,7 +142,11 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
   try {
     manifest = parseManifest(manifestData)
   } catch (e) {
-    if (!(e instanceof ManifestError)) throw e
+    // Anything unexpected is reported as an unreadable manifest, never as a crash.
+    if (!(e instanceof ManifestError)) {
+      add('manifest', 'indeterminate', 'manifest_unreadable', 'The manifest could not be read by this verifier.', MANIFEST_PATH)
+      return finish({ integrity: 'indeterminate', anchor: noAnchor, items: [], reproducibility: 'not_reproducible' })
+    }
     add('manifest', e.code === 'unsupported_schema' ? 'unsupported' : 'fail', e.code, e.message, MANIFEST_PATH)
     return finish({ integrity: e.code === 'unsupported_schema' ? 'indeterminate' : 'failed', anchor: noAnchor, items: [], reproducibility: 'not_reproducible' })
   }
@@ -255,6 +264,7 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
 
   // 7. Reproducing the calculation --------------------------------------------------------------------
   let reproducibility: Reproducibility
+  let mismatches: string[]
   const inputBytes = files.get(manifest.audit.inputPath)
   const resultBytes = files.get(manifest.audit.resultPath)
   const rule = options.rules?.[manifest.audit.rulesVersion]
@@ -264,6 +274,10 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
   } else if (!rule) {
     reproducibility = 'not_reproducible'
     add('reproduce', 'unsupported', 'unknown_rules_version', `This verifier does not include the calculation rules "${manifest.audit.rulesVersion}", so the result could not be recomputed.`)
+  } else if ((mismatches = auditInputMismatches(manifest, inputBytes)).length > 0) {
+    // The figures may follow from the input, but the input is not the one the sealed manifest describes.
+    reproducibility = 'mismatch'
+    for (const m of mismatches) add('reproduce', 'fail', 'input_manifest_mismatch', m, manifest.audit.inputPath)
   } else {
     let recomputed: Uint8Array | undefined
     try {
@@ -274,7 +288,7 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
     if (recomputed) {
       const same = recomputed.length === resultBytes.length && bytesToHex(recomputed) === bytesToHex(resultBytes)
       reproducibility = same ? 'reproduced' : 'mismatch'
-      add('reproduce', same ? 'pass' : 'fail', same ? 'ok' : 'result_mismatch', same ? `Re-running rules ${manifest.audit.rulesVersion} over the included input gives exactly the included result.` : 'Re-running the rules over the included input gives a different result than the one in the bundle.')
+      add('reproduce', same ? 'pass' : 'fail', same ? 'ok' : 'result_mismatch', same ? `Re-running rules ${manifest.audit.rulesVersion} over the included input gives exactly the included result, and that input agrees with the manifest.` : 'Re-running the rules over the included input gives a different result than the one in the bundle.')
     } else reproducibility = 'mismatch'
   }
 
@@ -282,7 +296,7 @@ export async function verifyBundle(archive: Uint8Array, options: VerifyOptions):
   const anyFail = checks.some((c) => c.status === 'fail' && c.id !== 'reproduce')
   const scoped = checks.filter((c) => ['archive', 'manifest', 'files'].includes(c.id))
   const anyDoubt = scoped.some((c) => c.status === 'indeterminate' || c.status === 'unsupported')
-  const integrity: Integrity = anyFail ? 'failed' : anyDoubt ? 'indeterminate' : anchorOk ? 'verified_anchored' : 'verified_unanchored'
+  const integrity: Integrity = anyFail ? 'failed' : anyDoubt ? 'indeterminate' : anchorOk ? (anchor.kind === 'demonstration' ? 'verified_demonstration' : 'verified_anchored') : 'verified_unanchored'
 
   return finish({
     integrity,

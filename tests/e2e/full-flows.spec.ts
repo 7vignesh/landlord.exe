@@ -180,7 +180,7 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
       const requests: string[] = []
       page.on('request', (r) => requests.push(r.url()))
       await page.getByTestId('verify-input').setInputFiles(path)
-      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Intact and anchored')
+      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Demonstration only — not independently timestamped')
       await expect(page.getByTestId('axis-repro-status')).toHaveText('Figures reproduced')
       await expect(page.getByTestId('axis-time-status')).toHaveText('Demonstration timestamps only')
       // Checking a bundle sends nothing anywhere.
