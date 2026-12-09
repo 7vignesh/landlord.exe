@@ -1,21 +1,47 @@
-import type { WorkspaceView } from './repo'
+﻿import type { WorkspaceMode, WorkspaceView } from './repo'
 
-export const WORKSPACE_STEPS = [
-  { to: 'baseline', n: '01', label: 'Baseline' },
-  { to: 'move-out', n: '02', label: 'Move-Out Diff' },
-  { to: 'audit', n: '03', label: 'Deduction Audit' },
-  { to: 'report', n: '04', label: 'Settlement Report' },
-] as const
+export type WorkspaceStep = 'baseline' | 'move-out' | 'evidence' | 'audit' | 'report'
 
-export type WorkspaceStep = (typeof WORKSPACE_STEPS)[number]['to']
+export interface StepDef {
+  to: WorkspaceStep
+  label: string
+}
+
+/**
+ * Protect: document the place from move-in, then compare at move-out.
+ * Dispute: start from the deductions already made; add whatever evidence exists; no move-in record needed.
+ */
+export const STEPS_BY_MODE: Readonly<Record<WorkspaceMode, readonly StepDef[]>> = {
+  protect: [
+    { to: 'baseline', label: 'Move-in' },
+    { to: 'move-out', label: 'Move-out' },
+    { to: 'audit', label: 'Deductions' },
+    { to: 'report', label: 'Report & share' },
+  ],
+  dispute: [
+    { to: 'audit', label: 'Deductions' },
+    { to: 'evidence', label: 'Evidence' },
+    { to: 'report', label: 'Report & share' },
+  ],
+}
+
+export function stepsFor(mode: WorkspaceMode): readonly StepDef[] {
+  return STEPS_BY_MODE[mode]
+}
+
+export function firstStep(mode: WorkspaceMode): WorkspaceStep {
+  return STEPS_BY_MODE[mode][0].to
+}
 
 /** Which steps already have their work done, derived from the workspace itself. */
 export function stepCompletion(ws: WorkspaceView): Record<WorkspaceStep, boolean> {
-  const baseline = ws.evidence.filter((e) => e.phase === 'move_in')
-  const matched = baseline.filter((b) => ws.evidence.some((e) => e.phase === 'move_out' && e.baselineItemId === b.id))
+  const photos = ws.evidence.filter((e) => (e.kind ?? 'photo') === 'photo')
+  const baseline = photos.filter((e) => e.phase === 'move_in')
+  const matched = baseline.filter((b) => photos.some((e) => e.phase === 'move_out' && e.baselineItemId === b.id))
   return {
     baseline: baseline.length > 0,
     'move-out': baseline.length > 0 && matched.length === baseline.length,
+    evidence: ws.evidence.length > 0,
     audit: ws.claims.length > 0,
     report: false,
   }

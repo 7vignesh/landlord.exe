@@ -55,8 +55,13 @@ export async function apiAsUser<T>(path: string, init: { method?: string; body?:
 }
 
 /** Calls a public `/api/*` route (the landlord share view). */
-export async function apiPublic<T>(path: string, init: { method?: string } = {}): Promise<T> {
-  return parse<T>(await fetch(path, { method: init.method ?? 'GET' }))
+export async function apiPublic<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  return parse<T>(
+    await fetch(path, {
+      method: init.method ?? 'GET',
+      ...(init.body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) } : {}),
+    }),
+  )
 }
 
 /** Uploads bytes straight to storage with a presigned PUT; storage checks SSE and the SHA-256 header. */

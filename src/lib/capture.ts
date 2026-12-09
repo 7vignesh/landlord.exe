@@ -56,7 +56,7 @@ export async function prepareRetroImport(args: {
   exif: ExifInfo
   /** Date typed by the tenant when the file has no EXIF date, `YYYY-MM-DD`. */
   manualDate?: string
-  leaseStartISO: string
+  leaseStartISO: string | null
   nowISO: string
 }): Promise<RetroImportOutcome> {
   const sha256 = await sha256Hex(args.bytes)

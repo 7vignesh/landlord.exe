@@ -67,7 +67,7 @@ async function run(name, viewport, steps, options = {}) {
 async function tour(page, shot) {
   await page.goto(base)
   await page.getByRole('heading', { level: 1 }).waitFor()
-  await page.getByText('Your move-in photos, provable').waitFor()
+  await page.getByText('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.').waitFor()
   await shot('01-landing')
 
   // 1-click demo, no login wall

@@ -20,7 +20,7 @@ import { snapshotToView, type ShareSnapshot } from '@/lib/shareSnapshot'
 type State =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; ws: WorkspaceView; status?: ShareStatus; acknowledgedAt?: string; live: boolean }
+  | { kind: 'ready'; ws: WorkspaceView; status?: ShareStatus; acknowledgedAt?: string; live: boolean; snapshotSha256?: string; acknowledgedSha256?: string }
 
 /**
  * The landlord's read-only view. The demo token renders the in-browser demo; a real token is checked,
@@ -44,6 +44,8 @@ export default function Share() {
               ws: snapshotToView(s, APP_AUDIT_CONFIG),
               status: s.statusAtOpen,
               acknowledgedAt: s.acknowledged ? s.events.find((e) => e.kind === 'acknowledged')?.atUtc : undefined,
+              acknowledgedSha256: s.events.find((e) => e.kind === 'acknowledged')?.snapshotSha256,
+              snapshotSha256: s.snapshotSha256,
               live: true,
             }),
           )
@@ -67,10 +69,11 @@ export default function Share() {
     setAcking(true)
     setAckError(null)
     try {
-      const r = await apiPublic<{ acknowledged: boolean; atUtc: string }>(`/api/share/${encodeURIComponent(token)}/acknowledge`, { method: 'POST' })
-      setState((s) => (s.kind === 'ready' ? { ...s, acknowledgedAt: r.atUtc } : s))
-    } catch {
-      setAckError('The acknowledgement could not be recorded. Try again.')
+      const snapshotSha256 = state.kind === 'ready' ? state.snapshotSha256 : undefined
+      const r = await apiPublic<{ acknowledged: boolean; atUtc: string; snapshotSha256: string | null }>(`/api/share/${encodeURIComponent(token)}/acknowledge`, { method: 'POST', body: { snapshotSha256 } })
+      setState((s) => (s.kind === 'ready' ? { ...s, acknowledgedAt: r.atUtc, acknowledgedSha256: r.snapshotSha256 ?? undefined } : s))
+    } catch (e) {
+      setAckError(e instanceof ApiError && e.status === 409 ? e.message : 'The acknowledgement could not be recorded. Try again.')
     } finally {
       setAcking(false)
     }
@@ -126,6 +129,11 @@ export default function Share() {
                   </div>
                   {ackError && <p role="alert" className="w-full text-xs text-rose-700">{ackError}</p>}
                   <p className="w-full text-xs text-ink-3">Acknowledging records that this page was viewed. It does not agree to anything in the packet, and your identity is not checked. {SHARE_CAVEAT}</p>
+                  {(state.acknowledgedSha256 ?? state.snapshotSha256) && (
+                    <p className="figure w-full text-[11px] text-ink-3" data-testid="packet-fingerprint">
+                      {state.acknowledgedSha256 ? 'Acknowledged packet' : 'This packet'}: SHA-256 {(state.acknowledgedSha256 ?? state.snapshotSha256)!.slice(0, 16)}…
+                    </p>
+                  )}
                 </div>
               )}
             </section>

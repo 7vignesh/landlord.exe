@@ -31,5 +31,8 @@ export async function preloadPages() {
     import('@/pages/Audit'),
     import('@/pages/Report'),
     import('@/pages/Share'),
+    import('@/pages/Verify'),
+    import('@/pages/Evidence'),
+    import('@/pages/Start'),
   ])
 }

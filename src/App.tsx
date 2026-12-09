@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useWorkspace } from '@/hooks/useWorkspace'
+import { firstStep } from '@/lib/workspaceSteps'
 import { Loader2 } from 'lucide-react'
 import { PropertyLayout } from '@/components/PropertyLayout'
 import { SiteHeader } from '@/components/SiteHeader'
@@ -14,6 +16,9 @@ const MoveOut = lazy(() => import('@/pages/MoveOut'))
 const Audit = lazy(() => import('@/pages/Audit'))
 const Report = lazy(() => import('@/pages/Report'))
 const Share = lazy(() => import('@/pages/Share'))
+const Start = lazy(() => import('@/pages/Start'))
+const Evidence = lazy(() => import('@/pages/Evidence'))
+const Verify = lazy(() => import('@/pages/Verify'))
 
 function Loading() {
   return (
@@ -21,6 +26,12 @@ function Loading() {
       <Loader2 className="size-4 animate-spin" aria-hidden /> Loading…
     </div>
   )
+}
+
+/** /property/:id opens the first step for the workspace's mode. */
+function FirstStep() {
+  const { ws } = useWorkspace()
+  return <Navigate to={firstStep(ws.mode)} replace />
 }
 
 function NotFound() {
@@ -44,10 +55,13 @@ export default function App() {
         <Route path="/signin" element={<SignIn />} />
         <Route path="/properties" element={<Properties />} />
         <Route path="/share/:token" element={<Share />} />
+        <Route path="/start/:mode" element={<Start />} />
+        <Route path="/verify" element={<Verify />} />
         <Route path="/property/:id" element={<PropertyLayout />}>
-          <Route index element={<Navigate to="baseline" replace />} />
+          <Route index element={<FirstStep />} />
           <Route path="baseline" element={<Baseline />} />
           <Route path="move-out" element={<MoveOut />} />
+          <Route path="evidence" element={<Evidence />} />
           <Route path="audit" element={<Audit />} />
           <Route path="report" element={<Report />} />
         </Route>

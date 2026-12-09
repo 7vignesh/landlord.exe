@@ -68,8 +68,13 @@ export class EvidenceBucket {
     return { url, headers }
   }
 
-  presignDownload(key: string): Promise<string> {
-    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: this.ttl })
+  /** ttachment makes the browser save the file instead of displaying it (used for documents). */
+  presignDownload(key: string, options: { attachment?: boolean } = {}): Promise<string> {
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({ Bucket: this.bucket, Key: key, ...(options.attachment ? { ResponseContentDisposition: 'attachment' } : {}) }),
+      { expiresIn: this.ttl },
+    )
   }
 
   async head(key: string) {

@@ -1,5 +1,5 @@
 /** Builds realistic bundles for tests, signed by the demonstration authority. */
-import { assembleBundle, type BundleEvidenceInput, type BundleInput } from '../../src/lib/bundle/assemble'
+import { assembleWithInstructions, type BundleEvidenceInput, type BundleInput } from '../../src/lib/bundle/assemble'
 import { buildVerifyText } from '../../src/lib/bundle/verifyText'
 import { nextChainRow } from '../../src/lib/hash'
 import { demoAuthority } from './testTsa'
@@ -82,10 +82,11 @@ export async function makeBundle(options: FactoryOptions = {}) {
     reportText: 'Settlement report (test)\n',
     sharingEvents: [{ kind: 'link_created', atUtc: '2026-12-10T10:00:00Z' }],
   }
-  // Two passes: VERIFY.txt lists the token paths, which only exist once the manifest is known.
-  const draft = await assembleBundle(input, async () => undefined, '')
-  const verifyText = buildVerifyText(draft.manifest, { demonstration: true })
-  const bundle = await assembleBundle(input, options.anchored === false ? async () => undefined : (d) => stamp(d, { genTime: options.anchorTime ?? new Date('2026-12-10T10:00:06Z'), serial: 900 }), verifyText)
+  const bundle = await assembleWithInstructions(
+    input,
+    options.anchored === false ? async () => undefined : (d) => stamp(d, { genTime: options.anchorTime ?? new Date('2026-12-10T10:00:06Z'), serial: 900 }),
+    (m) => buildVerifyText(m, { demonstration: true }),
+  )
   return { ...bundle, zip: concat(bundle.parts), input }
 }
 

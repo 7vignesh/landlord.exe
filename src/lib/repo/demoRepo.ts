@@ -1,4 +1,4 @@
-import { nextChainRow } from '../hash'
+import { nextChainRow, type ChainRow } from '../hash'
 import { DEMO_WORKSPACE_ID, getDemoWorkspace, type DemoWorkspace } from '../demo/seed'
 import { browserEvidenceStore } from '../store/evidenceStore'
 import type { ShareEvent } from '../share'
@@ -95,6 +95,7 @@ export const demoRepository: WorkspaceRepository = {
     return structuredClone({
       id: DEMO_WORKSPACE_ID,
       isDemo: true,
+      mode: 'protect',
       name: ws.name,
       addressLabel: ws.addressLabel,
       lease: ws.lease,
@@ -121,6 +122,8 @@ export const demoRepository: WorkspaceRepository = {
     await browserEvidenceStore()?.put(DEMO_PREFIX + id, input.bytes, input.mime)
     const view: EvidenceView = {
       id,
+      kind: input.kind ?? 'photo',
+      inPacket: input.inPacket ?? true,
       roomId: input.roomId,
       phase: input.phase,
       baselineItemId: input.baselineItemId,
@@ -149,6 +152,7 @@ export const demoRepository: WorkspaceRepository = {
     if (!item) return
     if (patch.note !== undefined) item.note = patch.note
     if (patch.tags !== undefined) item.tags = patch.tags
+    if (patch.inPacket !== undefined) item.inPacket = patch.inPacket
   },
 
   async removeEvidence(id) {
@@ -159,6 +163,7 @@ export const demoRepository: WorkspaceRepository = {
     for (const c of state.claims) {
       if (c.baselineItemId === id) c.baselineItemId = undefined
       if (c.moveOutItemId === id) c.moveOutItemId = undefined
+      if (c.invoiceItemId === id) c.invoiceItemId = undefined
     }
   },
 
@@ -188,6 +193,23 @@ export const demoRepository: WorkspaceRepository = {
 
   async markNoticeSent() {
     state.shareEvents.push({ kind: 'notice_sent', atUtc: new Date().toISOString() })
+  },
+
+  async downloadUrls() {
+    return Object.fromEntries(state.evidence.map((e) => [e.id, e.imageUrl]))
+  },
+
+  async chainRows() {
+    await state.ready
+    const rows: ChainRow[] = []
+    for (const e of state.evidence.filter((x) => x.chain).sort((a, b) => a.chain!.seq - b.chain!.seq)) {
+      rows.push(await nextChainRow(rows.at(-1), e.sha256, e.capturedAtUtc))
+    }
+    return rows
+  },
+
+  async saveAuditRun() {
+    // The demo stores nothing.
   },
 
   async purge(): Promise<PurgeReceipt> {

@@ -40,7 +40,8 @@ export const MIME_EXTENSION: Readonly<Record<string, string>> = {
   'image/webp': 'webp',
   'image/heic': 'heic',
   'application/pdf': 'pdf',
-  'text/plain': 'txt',
+  // Hashed and listed, never rendered by the verifier. Used by the demo's illustrations.
+  'image/svg+xml': 'svg',
 }
 
 export type ManifestTimestamp =
@@ -104,12 +105,14 @@ export function manifestBytes(manifest: BundleManifest): Uint8Array {
 
 // ---- Validation ---------------------------------------------------------------------------------------
 
+/** Item and room ids: UUIDs in accounts, short slugs in the demo. Always safe as a file-name segment. */
+const ID = /^[a-z0-9][a-z0-9-]{0,63}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const HEX64 = /^[0-9a-f]{64}$/
 const UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const VERSION = /^[A-Za-z0-9._-]{1,40}$/
-const TOKEN_PATH = /^timestamps\/[0-9a-f-]{36}\.tsr$/
+const TOKEN_PATH = /^timestamps\/[a-z0-9][a-z0-9-]{0,63}\.tsr$/
 const FIXED_PATHS = new Set(['audit/input.json', 'audit/result.json', 'report.txt', 'verify.txt'])
 
 type Rec = Record<string, unknown>
@@ -138,7 +141,7 @@ const nullable = <T>(v: unknown, f: (x: unknown) => T): T | null => (v === null 
 function evidence(v: unknown, i: number): ManifestEvidence {
   const w = `evidence[${i}]`
   const e = rec(v, w, ['id', 'path', 'kind', 'mime', 'sha256', 'bytes', 'acquisition', 'provenance', 'tier', 'tierLabel', 'timestamp', 'reportedDate', 'roomId', 'phase', 'linkedBaselineId', 'tags', 'note'])
-  const id = match(e.id, `${w}.id`, UUID)
+  const id = match(e.id, `${w}.id`, ID)
   const mime = oneOf(e.mime, `${w}.mime`, Object.keys(MIME_EXTENSION))
   const path = str(e.path, `${w}.path`, 100)
   if (path !== `evidence/${id}.${MIME_EXTENSION[mime]}`) fail('bad_value', `${w}.path does not match its id and type.`)
@@ -186,9 +189,9 @@ function evidence(v: unknown, i: number): ManifestEvidence {
       source: oneOf(rd.source, `${w}.reportedDate.source`, ['device_clock', 'exif', 'manual', 'document_date'] as const),
       flags: arr(rd.flags, `${w}.reportedDate.flags`, 20).map((f, j) => str(f, `${w}.reportedDate.flags[${j}]`, 60)),
     },
-    roomId: nullable(e.roomId, (x) => match(x, `${w}.roomId`, UUID)),
+    roomId: nullable(e.roomId, (x) => match(x, `${w}.roomId`, ID)),
     phase: oneOf(e.phase, `${w}.phase`, ['move_in', 'move_out', 'other'] as const),
-    linkedBaselineId: nullable(e.linkedBaselineId, (x) => match(x, `${w}.linkedBaselineId`, UUID)),
+    linkedBaselineId: nullable(e.linkedBaselineId, (x) => match(x, `${w}.linkedBaselineId`, ID)),
     tags: arr(e.tags, `${w}.tags`, 30).map((t, j) => str(t, `${w}.tags[${j}]`, 100)),
     note: str(e.note, `${w}.note`, 2000),
   }

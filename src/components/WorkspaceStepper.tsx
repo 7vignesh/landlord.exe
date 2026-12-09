@@ -2,15 +2,16 @@ import { NavLink } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { WorkspaceView } from '@/lib/repo'
-import { WORKSPACE_STEPS, stepCompletion } from '@/lib/workspaceSteps'
+import { stepCompletion, stepsFor } from '@/lib/workspaceSteps'
 
 /** The four-step workspace progress bar. Each step is a link; on phones the strip scrolls inside itself. */
 export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
   const done = stepCompletion(ws)
+  const steps = stepsFor(ws.mode)
   return (
     <nav aria-label="Property sections" className="print:hidden">
       <ol className="scroll-strip -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto px-4 py-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
-        {WORKSPACE_STEPS.map((step, i) => (
+        {steps.map((step, i) => (
           <li key={step.to} className="flex shrink-0 snap-start items-center gap-1">
             <NavLink
               to={step.to}
@@ -30,7 +31,7 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
                     )}
                     aria-hidden
                   >
-                    {done[step.to] && !isActive ? <Check className="size-3.5" /> : step.n}
+                    {done[step.to] && !isActive ? <Check className="size-3.5" /> : String(i + 1).padStart(2, '0')}
                   </span>
                   {step.label}
                   {done[step.to] && <span className="sr-only"> (done)</span>}
@@ -38,7 +39,7 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
                 </>
               )}
             </NavLink>
-            {i < WORKSPACE_STEPS.length - 1 && <span className="h-px w-4 shrink-0 bg-hairline sm:w-6" aria-hidden />}
+            {i < steps.length - 1 && <span className="h-px w-4 shrink-0 bg-hairline sm:w-6" aria-hidden />}
           </li>
         ))}
       </ol>

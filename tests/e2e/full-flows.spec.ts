@@ -49,7 +49,7 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
 
     await test.step(s('landing'), async () => {
       await page.goto('/')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your move-in photos, provable — plus an automated security deposit audit.')
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.')
       await expect(page.getByRole('link', { name: 'ClearDeposit' }).first()).toBeVisible()
       await expectNoHorizontalOverflow(page, 'landing')
       await page.getByTestId('launch-demo').click()

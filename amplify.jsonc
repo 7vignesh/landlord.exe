@@ -19,6 +19,8 @@
     "/signin": { "to": "/index.html" },
     "/properties": { "to": "/index.html" },
     "/share/:token": { "to": "/index.html" },
+    "/start/:mode": { "to": "/index.html" },
+    "/verify": { "to": "/index.html" },
     "/property/:id": { "to": "/index.html" },
     "/property/:id/:section": { "to": "/index.html" }
   },

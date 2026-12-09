@@ -1,5 +1,5 @@
 {
-  "generatedUtc": "2026-12-09T13:35:43.606Z",
+  "generatedUtc": "2026-12-09T14:05:56.199Z",
   "files": {
     "file-a.bin": "6a68d3be76afdf44b87d79c2ad48e9b5a8717ab979269dd410e9a9e5d199c118",
     "file-b.bin": "31de3308af9e84e8acb785f9ab2dfe2c1cc123639acd648cd5396746a975d2ab"
@@ -18,47 +18,47 @@
   "tokens": {
     "rsa-valid": {
       "file": "rsa-valid.tsr",
-      "sha256": "24e4e3abc0de7106c193dbc0cd83b283e61b1df9f3b74fffe686daf5ade8874d"
+      "sha256": "49391350e97f434eab735e8bf6fc7779a93ae14af40dd494ce84b504d142f8dc"
     },
     "rsa-sha384-valid": {
       "file": "rsa-sha384-valid.tsr",
-      "sha256": "dd1d7fdd9eafbb402e192240c4aa7a49b5d18700173082cf6defcf68aa2775dc"
+      "sha256": "8803ebed5525d8c111cc240e6ae019afd205011411c367c82be2466f99f993dd"
     },
     "ec-valid": {
       "file": "ec-valid.tsr",
-      "sha256": "82e304c568168f0587aaf844178396e38a93374daf7201d1c133d4a5ab5750e0"
+      "sha256": "96dee49b7658b3a5e778d4d46ede38631420df718f344f6764be9fcf01757290"
     },
     "evil-valid": {
       "file": "evil-valid.tsr",
-      "sha256": "1423663ff860a6b349895e8b811bd0b3dd5784e81432b452928de4866190e5a1"
+      "sha256": "ae296d95c50801a41483e3cbbae5bc9fa696fe376c1642aa932b5c2c03ecff4b"
     },
     "rsa-no-certs": {
       "file": "rsa-no-certs.tsr",
-      "sha256": "80c7afb1ee39ef031476d8e9b430cc6fbd48a3c1ef9df68f77359832a452e111"
+      "sha256": "1bbb93547dc529a566536f7ee3701ab91d014291ac37397d0ec837b53557cc8e"
     },
     "rsa-no-intermediate": {
       "file": "rsa-no-intermediate.tsr",
-      "sha256": "63aa34a26547cc0cbe628dbadd0e64faed3ce979a926991963442f4a05faa7f2"
+      "sha256": "dbfba09fecd33f24b7b3bfdb8e259063ffa05c4fe593d3019abd7a2cdd363620"
     },
     "rsa-cert-expired": {
       "file": "rsa-cert-expired.tsr",
-      "sha256": "da3a9e3e73483a6f0a983990fb26ea6192ae27a03f5daa442e18a70f928908cc"
+      "sha256": "8117d2816252299779da488c5cbbb2048632c5ac1ee0649817f2a720050fc765"
     },
     "rsa-sha1-signature": {
       "file": "rsa-sha1-signature.tsr",
-      "sha256": "c4309f54697a4745c4716bfbdf7afdead83bed9eedf07ae0eff4140a30d5361a"
+      "sha256": "63b5575579f3e4d3411f987b41f9ce2107bbd367df2a9e6cf6ba4c67ca91f0a7"
     },
     "rsa-bad-signature": {
       "file": "rsa-bad-signature.tsr",
-      "sha256": "a251f0fbaa4027fb5823d212d0f4825cae03ae226accbea9ea5a6e1813449952"
+      "sha256": "66902e32d6502f95da251fc52c5faf64be65a5c320d05dc6ae707a51f8ae4696"
     },
     "rsa-tampered-gentime": {
       "file": "rsa-tampered-gentime.tsr",
-      "sha256": "b4123054d08883b1a84eda9f910f8cde48299235982f2b01a54e3e68cb30ae69"
+      "sha256": "b5a9ddf3a26d275a3a836590129078129fc7fa6f68e1cb26334cf63122573a48"
     },
     "rsa-truncated": {
       "file": "rsa-truncated.tsr",
-      "sha256": "c963e676acfb499edbf750cf94eec367e4fac9a81f2294bcf55bc3b9e5b00871"
+      "sha256": "31ffc5e892e00dbf17a60e83090628334071058383a06b0b6993fc93bef64f1c"
     },
     "not-der": {
       "file": "not-der.tsr",

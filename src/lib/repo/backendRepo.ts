@@ -5,7 +5,9 @@ import { sha256HexOfText } from '../hash'
 import { apiAsUser, putToStorage } from '../api'
 import { ACCOUNT_STORE_LABEL } from '../store/evidenceStore'
 import type { ShareEvent } from '../share'
+import type { ChainRow } from '../hash'
 import type {
+  AuditRunRecord,
   ClaimView,
   EvidenceView,
   NewEvidence,
@@ -40,9 +42,10 @@ const tokenKey = (workspaceId: string) => `hp:share-token:${workspaceId}`
 
 export interface PropertySummary {
   id: string
+  mode: 'protect' | 'dispute'
   name: string
   addressLabel: string
-  leaseStart: string
+  leaseStart: string | null
   leaseEnd: string
   depositCents: number
 }
@@ -51,6 +54,7 @@ export async function listProperties(): Promise<PropertySummary[]> {
   const rows = unwrap<Row[]>(await backend().from('workspaces').select('*').order('created_at', { ascending: false }), 'Could not load your properties')
   return rows.map((r) => ({
     id: r.id,
+    mode: r.mode ?? 'protect',
     name: r.name,
     addressLabel: r.address_label ?? '',
     leaseStart: r.lease_start,
@@ -60,9 +64,11 @@ export async function listProperties(): Promise<PropertySummary[]> {
 }
 
 export async function createProperty(input: {
+  mode?: 'protect' | 'dispute'
   name: string
   addressLabel: string
-  leaseStart: string
+  /** Required for protect; optional for a dispute. */
+  leaseStart: string | null
   leaseEnd: string
   depositCents: number
 }): Promise<string> {
@@ -71,9 +77,10 @@ export async function createProperty(input: {
     await b
       .from('workspaces')
       .insert({
+        mode: input.mode ?? 'protect',
         name: input.name,
         address_label: input.addressLabel || null,
-        lease_start: input.leaseStart,
+        lease_start: input.leaseStart || null,
         lease_end: input.leaseEnd,
         deposit_cents: input.depositCents,
       })
@@ -127,6 +134,31 @@ export class BackendRepository implements WorkspaceRepository {
     }
   }
 
+  async downloadUrls(): Promise<Record<string, string>> {
+    return (await apiAsUser<{ urls: Record<string, string> }>('/api/evidence/urls', { body: { workspaceId: this.workspaceId } })).urls
+  }
+
+  async chainRows(): Promise<ChainRow[]> {
+    const rows = unwrap<Row[]>(await backend().from('hash_chain').select('*').eq('workspace_id', this.workspaceId).order('seq'), 'Could not read the hash chain')
+    return rows.map((r) => ({ seq: r.seq, itemSha256: r.item_sha256, capturedAtUtc: utc(r.captured_at), prevHash: r.prev_hash, chainHash: r.chain_hash }))
+  }
+
+  async saveAuditRun(run: AuditRunRecord) {
+    unwrap(
+      await backend().from('audit_runs').insert({
+        workspace_id: this.workspaceId,
+        engine_version: run.engineVersion,
+        rules_version: run.rulesVersion,
+        input: run.input,
+        result: run.result,
+        input_sha256: run.inputSha256,
+        result_sha256: run.resultSha256,
+        bundle_id: run.bundleId,
+      }).select('id'),
+      'Could not save the calculation record',
+    )
+  }
+
   private async signedUrls(): Promise<Record<string, string>> {
     try {
       return (await apiAsUser<{ urls: Record<string, string> }>('/api/evidence/urls', { body: { workspaceId: this.workspaceId } })).urls
@@ -150,7 +182,9 @@ export class BackendRepository implements WorkspaceRepository {
       const chain = chainByItem.get(e.id)
       return {
         id: e.id,
-        roomId: e.room_id,
+        kind: e.kind ?? 'photo',
+        inPacket: e.in_packet ?? true,
+        roomId: e.room_id ?? '',
         phase: e.phase,
         baselineItemId: e.baseline_item_id ?? undefined,
         sha256: e.sha256,
@@ -165,7 +199,7 @@ export class BackendRepository implements WorkspaceRepository {
         note: e.note ?? '',
         timestamp:
           token && token.status === 'ok'
-            ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64 }
+            ? { tsaName: token.tsa_name, tsaUrl: token.tsa_url, genTimeUtc: utc(token.gen_time), simulated: false, tsrBase64: token.tsr_base64, stampedFor: token.stamped_for ?? 'capture' }
             : undefined,
         chain: chain ? { seq: chain.seq, chainHash: chain.chain_hash } : undefined,
         imageUrl: urls[e.id] ?? '',
@@ -176,9 +210,10 @@ export class BackendRepository implements WorkspaceRepository {
     return {
       id: w.id,
       isDemo: false,
+      mode: w.mode ?? 'protect',
       name: w.name,
       addressLabel: w.address_label ?? '',
-      lease: { startISO: w.lease_start, endISO: w.lease_end, depositCents: Number(w.deposit_cents) },
+      lease: { startISO: w.lease_start ?? null, endISO: w.lease_end, depositCents: Number(w.deposit_cents) },
       config: APP_AUDIT_CONFIG,
       rooms: raw.rooms.map((r) => ({ id: r.id, name: r.name, sort: r.sort })),
       evidence,
@@ -192,6 +227,7 @@ export class BackendRepository implements WorkspaceRepository {
           roomId: c.room_id ?? undefined,
           baselineItemId: c.baseline_item_id ?? undefined,
           moveOutItemId: c.move_out_item_id ?? undefined,
+          invoiceItemId: c.invoice_item_id ?? undefined,
           invoice:
             c.invoice_ref || c.invoice_total_cents != null
               ? { ref: c.invoice_ref ?? undefined, totalCents: c.invoice_total_cents != null ? Number(c.invoice_total_cents) : undefined }
@@ -220,7 +256,7 @@ export class BackendRepository implements WorkspaceRepository {
     const b = backend()
     // 1. A presigned PUT under this workspace's prefix (the server checks access through RLS first).
     const upload = await apiAsUser<{ key: string; url: string; headers: Record<string, string> }>('/api/evidence/upload-url', {
-      body: { workspaceId: this.workspaceId, mime: input.mime, bytes: input.bytes.length, sha256: input.sha256 },
+      body: { workspaceId: this.workspaceId, mime: input.mime, bytes: input.bytes.length, sha256: input.sha256, kind: input.kind ?? 'photo' },
     })
     // 2. The record, as the user.
     const item = unwrap<Row>(
@@ -228,7 +264,9 @@ export class BackendRepository implements WorkspaceRepository {
         .from('evidence_items')
         .insert({
           workspace_id: this.workspaceId,
-          room_id: input.roomId,
+          kind: input.kind ?? 'photo',
+          in_packet: input.inPacket ?? true,
+          room_id: input.roomId || null,
           phase: input.phase,
           baseline_item_id: input.baselineItemId ?? null,
           storage_key: upload.key,
@@ -256,6 +294,7 @@ export class BackendRepository implements WorkspaceRepository {
             tsa_url: input.timestamp.tsaUrl,
             tsr_base64: input.timestamp.tsrBase64,
             gen_time: input.timestamp.genTimeUtc,
+            stamped_for: input.timestamp.stampedFor ?? 'capture',
             status: 'ok',
           }),
           'Could not save the timestamp token',
@@ -284,10 +323,11 @@ export class BackendRepository implements WorkspaceRepository {
     }
   }
 
-  async updateEvidence(id: string, patch: { note?: string; tags?: string[] }) {
+  async updateEvidence(id: string, patch: { note?: string; tags?: string[]; inPacket?: boolean }) {
     const update: Row = {}
     if (patch.note !== undefined) update.note = patch.note || null
     if (patch.tags !== undefined) update.tags = patch.tags
+    if (patch.inPacket !== undefined) update.in_packet = patch.inPacket
     if (Object.keys(update).length === 0) return
     unwrap(await backend().from('evidence_items').update(update).eq('id', id).select(), 'Could not update the photo')
   }
@@ -311,6 +351,7 @@ export class BackendRepository implements WorkspaceRepository {
             room_id: claim.roomId || null,
             baseline_item_id: claim.baselineItemId || null,
             move_out_item_id: claim.moveOutItemId || null,
+            invoice_item_id: claim.invoiceItemId || null,
             invoice_ref: claim.invoice?.ref || null,
             invoice_total_cents: claim.invoice?.totalCents ?? null,
             age_at_move_in_months: claim.ageAtMoveInMonths ?? 0,

@@ -8,11 +8,14 @@ beforeAll(preloadPages, 30_000)
 afterEach(cleanup)
 
 describe('landing page (no login wall)', () => {
-  it('shows the value proposition and both calls to action', async () => {
+  it('shows the value proposition, the three entry points and the no-login demo', async () => {
     renderApp('/')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Your move-in photos, provable — plus an automated security deposit audit.')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.')
     expect(screen.getByTestId('launch-demo').textContent).toContain('Launch Live Move-Out Demo (Unit 4B)')
     expect(screen.getByRole('button', { name: /Sign In \/ My Properties/ })).toBeTruthy()
+    expect(screen.getByTestId('entry-protect').getAttribute('href')).toBe('/start/protect')
+    expect(screen.getByTestId('entry-dispute').getAttribute('href')).toBe('/start/dispute')
+    expect(screen.getByTestId('entry-verify').getAttribute('href')).toBe('/verify')
   })
 
   it('explains encryption, short-lived signed URLs and purge, and says where files really are', () => {
@@ -40,9 +43,9 @@ describe('landing page (no login wall)', () => {
   })
 })
 
-describe('baseline screen', () => {
+describe('sharing, on the report step', () => {
   it('shows the exact unacknowledged status and a copyable read-only share link', async () => {
-    renderApp(`${DEMO}/baseline`)
+    renderApp(`${DEMO}/report`)
     const label = await screen.findByTestId('share-status-label')
     expect(label.textContent).toBe('No acknowledgement recorded. Link shared by tenant (self-logged, UTC)')
     const link = screen.getByLabelText('Read-only landlord share link') as HTMLInputElement
@@ -52,7 +55,7 @@ describe('baseline screen', () => {
   })
 
   it('revokes the link after a confirmation, and offers a new one', async () => {
-    renderApp(`${DEMO}/baseline`)
+    renderApp(`${DEMO}/report`)
     await screen.findByTestId('share-status-bar', undefined, { timeout: 8000 })
     await userEvent.click(await screen.findByRole('button', { name: /^Revoke/ }))
     expect(screen.getByTestId('share-status-label').textContent).not.toBe('Link revoked (UTC)')
@@ -61,10 +64,12 @@ describe('baseline screen', () => {
     expect(screen.getByRole('button', { name: /Create a new link/ })).toBeTruthy()
     expect(screen.queryByLabelText('Read-only landlord share link')).toBeNull()
   })
+})
 
+describe('baseline screen', () => {
   it('has a tab per room and badges Tier 1 and Tier 2 photos differently', async () => {
     renderApp(`${DEMO}/baseline`)
-    await screen.findByTestId('share-status-bar')
+    await screen.findByTestId('documents-panel')
     for (const room of ['Living Room', 'Kitchen', 'Bedroom', 'Bathroom']) {
       expect(screen.getByRole('tab', { name: new RegExp(room) })).toBeTruthy()
     }
@@ -224,6 +229,6 @@ describe('routing', () => {
     expect(await screen.findByRole('heading', { name: /Sign in/ })).toBeTruthy()
     cleanup()
     renderApp(`${DEMO}/baseline`)
-    expect(await screen.findByTestId('share-status-bar')).toBeTruthy()
+    expect(await screen.findByTestId('documents-panel')).toBeTruthy()
   })
 })

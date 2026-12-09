@@ -117,3 +117,16 @@ export async function assembleBundle(input: BundleInput, stamp: Stamper, verifyT
   const fileName = `cleardeposit-bundle-${day}-${input.bundleId.slice(0, 8)}${token ? '' : '-UNANCHORED'}.zip`
   return { manifest, manifestBytes: bytes, anchored: Boolean(token), parts: zipParts(files), fileName }
 }
+
+/**
+ * verify.txt lists the token paths, which are only known once the manifest is built, so assembly runs twice:
+ * once to learn the manifest, once with the instructions included (and listed in the manifest).
+ */
+export async function assembleWithInstructions(
+  input: BundleInput,
+  stamp: Stamper,
+  buildText: (manifest: BundleManifest) => string,
+): Promise<AssembledBundle> {
+  const draft = await assembleBundle(input, async () => undefined, '')
+  return assembleBundle(input, stamp, buildText(draft.manifest))
+}

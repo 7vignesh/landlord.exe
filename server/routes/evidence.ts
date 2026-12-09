@@ -5,8 +5,12 @@ import type { ServerConfig } from '../config'
 import { SHA256_HEX, UUID, bearer, readJson, sendJson } from '../http'
 import type { EvidenceBucket } from '../s3'
 
-const MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic'])
+const PHOTO_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic'])
+const DOCUMENT_MIME = new Set([...PHOTO_MIME, 'application/pdf'])
+const KINDS = new Set(['photo', 'agreement', 'receipt', 'invoice', 'deduction_statement', 'correspondence', 'inspection_report', 'other_document'])
 const MAX_BYTES = 15 * 1024 * 1024
+/** Per-workspace limits, so one account cannot run the free-tier bucket out. */
+export const QUOTA = { items: 100, bytes: 300 * 1024 * 1024 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = Record<string, any>
@@ -23,11 +27,20 @@ async function assertWorkspaceAccess(config: ServerConfig, jwt: string, workspac
 /** POST /api/evidence/upload-url  { workspaceId, mime, bytes, sha256 }  ->  presigned PUT under the workspace prefix. */
 export async function uploadUrlRoute(req: IncomingMessage, res: ServerResponse, config: ServerConfig, bucket: EvidenceBucket) {
   const jwt = bearer(req)
-  const body = await readJson<{ workspaceId: string; mime: string; bytes: number; sha256: string }>(req)
-  if (!MIME.has(body.mime)) throw new HttpError(400, 'bad_request', 'Use a JPEG, PNG, WebP or HEIC photo.')
+  const body = await readJson<{ workspaceId: string; mime: string; bytes: number; sha256: string; kind?: string }>(req)
+  const kind = body.kind ?? 'photo'
+  if (!KINDS.has(kind)) throw new HttpError(400, 'bad_request', 'Unknown kind of evidence.')
+  if (!(kind === 'photo' ? PHOTO_MIME : DOCUMENT_MIME).has(body.mime)) {
+    throw new HttpError(400, 'bad_request', kind === 'photo' ? 'Use a JPEG, PNG, WebP or HEIC photo.' : 'Use a PDF, or a JPEG, PNG, WebP or HEIC image of the document.')
+  }
   if (!Number.isSafeInteger(body.bytes) || body.bytes < 1 || body.bytes > MAX_BYTES) throw new HttpError(400, 'bad_request', 'Photos must be under 15 MB.')
   if (!SHA256_HEX.test(body.sha256)) throw new HttpError(400, 'bad_request', 'Invalid SHA-256.')
-  await assertWorkspaceAccess(config, jwt, body.workspaceId)
+  const { db } = await assertWorkspaceAccess(config, jwt, body.workspaceId)
+  const existing = must<Row[]>(await db.from('evidence_items').select('bytes').eq('workspace_id', body.workspaceId), 'check the storage used')
+  const used = existing.reduce((n, r) => n + Number(r.bytes), 0)
+  if (existing.length >= QUOTA.items || used + body.bytes > QUOTA.bytes) {
+    throw new HttpError(413, 'quota_exceeded', `This property has reached its limit of ${QUOTA.items} files or ${QUOTA.bytes / 1024 / 1024} MB. Remove something you no longer need first.`)
+  }
 
   const key = `${body.workspaceId}/${randomUUID()}`
   const { url, headers } = await bucket.presignUpload(key, body.mime, body.sha256)
@@ -39,9 +52,9 @@ export async function downloadUrlsRoute(req: IncomingMessage, res: ServerRespons
   const jwt = bearer(req)
   const { workspaceId } = await readJson<{ workspaceId: string }>(req)
   const { db } = await assertWorkspaceAccess(config, jwt, workspaceId)
-  const rows = must<Row[]>(await db.from('evidence_items').select('id, storage_key').eq('workspace_id', workspaceId), 'list the photos')
+  const rows = must<Row[]>(await db.from('evidence_items').select('id, storage_key, kind').eq('workspace_id', workspaceId), 'list the files')
   const urls: Record<string, string> = {}
-  for (const row of rows) urls[row.id] = await bucket.presignDownload(row.storage_key)
+  for (const row of rows) urls[row.id] = await bucket.presignDownload(row.storage_key, { attachment: (row.kind ?? 'photo') !== 'photo' })
   sendJson(res, 200, { urls, expiresIn: config.urlTtlSeconds })
 }
 

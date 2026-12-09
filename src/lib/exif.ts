@@ -51,7 +51,7 @@ export async function readExif(file: Blob): Promise<ExifInfo> {
   }
 }
 
-export type RetroFlag = 'no_exif_date' | 'date_after_lease_start' | 'date_in_future' | 'offset_unknown' | 'stripped_metadata_suspected'
+export type RetroFlag = 'no_exif_date' | 'date_after_lease_start' | 'date_in_future' | 'offset_unknown' | 'stripped_metadata_suspected' | 'no_document_date'
 
 export const RETRO_FLAG_TEXT: Readonly<Record<RetroFlag, string>> = {
   no_exif_date: 'No capture date in the file. The date below was entered by you.',
@@ -59,6 +59,7 @@ export const RETRO_FLAG_TEXT: Readonly<Record<RetroFlag, string>> = {
   date_in_future: 'Dated in the future. Check the camera clock or enter the date yourself.',
   offset_unknown: 'No time zone in the file, so the time is read as UTC.',
   stripped_metadata_suspected: 'No metadata at all. Apps such as WhatsApp strip it.',
+  no_document_date: 'No date was given for this document; the upload time is shown instead.',
 }
 
 /**
@@ -69,7 +70,8 @@ export function evaluateRetroFlags(args: {
   hasExifDate: boolean
   hasOffset: boolean
   capturedAtUtc?: string
-  leaseStartISO: string
+  /** Null when the move-in date is not known; the after-move-in check is then skipped. */
+  leaseStartISO: string | null
   nowISO: string
 }): RetroFlag[] {
   const flags: RetroFlag[] = []
@@ -77,7 +79,7 @@ export function evaluateRetroFlags(args: {
   if (args.hasExifDate && !args.hasOffset) flags.push('offset_unknown')
   if (args.capturedAtUtc) {
     const day = args.capturedAtUtc.slice(0, 10)
-    if (day > args.leaseStartISO) flags.push('date_after_lease_start')
+    if (args.leaseStartISO && day > args.leaseStartISO) flags.push('date_after_lease_start')
     if (Date.parse(args.capturedAtUtc) > Date.parse(args.nowISO)) flags.push('date_in_future')
   }
   return flags

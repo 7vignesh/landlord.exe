@@ -86,7 +86,8 @@ function genKey(name, kind) {
   else ssl(['genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', `${name}.key`])
 }
 
-function issue({ name, cn, kind, issuer, ext, startdate = '20260101000000Z', enddate = '20360101000000Z' }) {
+function issue({ name, cn, kind, issuer, ext, startdate, enddate = '20360101000000Z' }) {
+  startdate ??= '20260101000000Z'
   genKey(name, kind)
   ssl(['req', '-new', '-key', `${name}.key`, '-subj', `/CN=${cn}`, '-out', `${name}.csr`, '-config', 'ca.cnf'])
   const args = ['ca', '-batch', '-config', 'ca.cnf', '-notext', '-in', `${name}.csr`, '-out', `${name}.crt`, '-extensions', ext, '-startdate', startdate, '-enddate', enddate]
@@ -97,10 +98,10 @@ function issue({ name, cn, kind, issuer, ext, startdate = '20260101000000Z', end
 }
 
 // ---- PKIs ------------------------------------------------------------------------------------------------
-function pki(prefix, kind, cnPrefix) {
-  issue({ name: `${prefix}-root`, cn: `${cnPrefix} Test Root`, kind, ext: 'v3_root' })
-  issue({ name: `${prefix}-inter`, cn: `${cnPrefix} Test Time Stamping CA`, kind, issuer: `${prefix}-root`, ext: 'v3_inter' })
-  issue({ name: `${prefix}-tsa`, cn: `${cnPrefix} Test TSA`, kind, issuer: `${prefix}-inter`, ext: 'v3_tsa' })
+function pki(prefix, kind, cnPrefix, startdate) {
+  issue({ name: `${prefix}-root`, cn: `${cnPrefix} Test Root`, kind, ext: 'v3_root', startdate })
+  issue({ name: `${prefix}-inter`, cn: `${cnPrefix} Test Time Stamping CA`, kind, issuer: `${prefix}-root`, ext: 'v3_inter', startdate })
+  issue({ name: `${prefix}-tsa`, cn: `${cnPrefix} Test TSA`, kind, issuer: `${prefix}-inter`, ext: 'v3_tsa', startdate })
   write(`${prefix}-chain.pem`, readFileSync(join(work, `${prefix}-inter.crt`), 'utf8')) // embedded next to the signer certificate
 }
 pki('rsa', 'rsa', 'Fixture RSA')
@@ -108,7 +109,8 @@ pki('ec', 'ec', 'Fixture EC')
 pki('evil', 'rsa', 'Attacker')
 // The throwaway authority used to sign the sample bundles and to build bundles in tests. Its private key is committed on purpose:
 // tokens under it are labelled "demonstration" by the verifier and are never independent time evidence.
-pki('demo', 'rsa', 'ClearDeposit Demonstration')
+// Valid from 2020 so the demo's 2023 and 2025 dates fall inside the certificates' validity.
+pki('demo', 'rsa', 'ClearDeposit Demonstration', '20200101000000Z')
 
 // A TSA certificate that expired before the tokens below are made (validity window in 2020).
 issue({ name: 'rsa-tsa-expired', cn: 'Fixture RSA Expired TSA', kind: 'rsa', issuer: 'rsa-inter', ext: 'v3_tsa', startdate: '20200101000000Z', enddate: '20200301000000Z' })

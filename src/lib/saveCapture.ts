@@ -1,9 +1,28 @@
 import { tryAccessToken } from './api'
-import { requestTimestamp } from './tsa/client'
+import { requestTimestamp, type TimestampReceipt } from './tsa/client'
+import { sha256Hex } from './hash'
+import { DOCUMENT_KINDS, MAX_EVIDENCE_BYTES, sniffMime, type DocumentKind } from './evidenceKinds'
 import { prepareLiveCapture, prepareRetroImport, type LiveCaptureDeps, type LiveCaptureResult } from './capture'
 import { readExif } from './exif'
 import { isAcceptedImage, readFileBytes } from './files'
 import type { WorkspaceRepository } from './repo/types'
+
+/** The demo makes no network requests, so it never asks a time authority. */
+function timestamperFor(repo: WorkspaceRepository): NonNullable<LiveCaptureDeps['requestTs']> {
+  return repo.kind === 'demo'
+    ? async () => ({ ok: false, errors: ['demo mode makes no network requests'] })
+    : async (hash) => requestTimestamp(hash, { authToken: await tryAccessToken() })
+}
+
+/**
+ * D2: a file imported after the fact is timestamped when it is imported, if a time authority is available.
+ * The token shows the file existed by the import time. It never changes the item's Tier 2 label, and the
+ * reported date (EXIF or entered) stays a separate attribute. Failure is silent: the import still succeeds.
+ */
+async function stampAtImport(repo: WorkspaceRepository, sha256: string, requestTs?: LiveCaptureDeps['requestTs']) {
+  const attempt = await (requestTs ?? timestamperFor(repo))(sha256)
+  return attempt.ok ? { ...(attempt.receipt as TimestampReceipt), stampedFor: 'import' as const } : undefined
+}
 
 export class UnsupportedImageError extends Error {
   constructor(type: string) {
@@ -29,11 +48,7 @@ export async function saveLiveCapture(input: SaveLiveInput): Promise<LiveCapture
   if (!isAcceptedImage(mime)) throw new UnsupportedImageError(mime)
   const bytes = await readFileBytes(input.file)
   const chainTip = await input.repo.chainTip()
-  // The demo makes no network requests, so it never asks a time authority. It falls back to the labelled hash chain.
-  const requestTs: LiveCaptureDeps['requestTs'] =
-    input.repo.kind === 'demo'
-      ? async () => ({ ok: false, errors: ['demo mode makes no network requests'] })
-      : async (hash) => requestTimestamp(hash, { authToken: await tryAccessToken() })
+  const requestTs = timestamperFor(input.repo)
   const result = await prepareLiveCapture(bytes, { chainTip, requestTs, ...input.deps })
   await input.repo.addEvidence({
     roomId: input.roomId,
@@ -74,8 +89,9 @@ export async function readRetroDraft(file: File, roomId: string, id: string): Pr
 export async function saveRetroImport(args: {
   repo: WorkspaceRepository
   draft: RetroDraft
-  leaseStartISO: string
+  leaseStartISO: string | null
   nowISO: string
+  requestTs?: LiveCaptureDeps['requestTs']
 }): Promise<boolean> {
   const { draft } = args
   const out = await prepareRetroImport({
@@ -99,6 +115,7 @@ export async function saveRetroImport(args: {
     flags: out.item.flags,
     tags: draft.tags,
     note: draft.note,
+    timestamp: await stampAtImport(args.repo, out.item.sha256, args.requestTs),
   })
   return true
 }
@@ -112,4 +129,63 @@ export function parseTags(input: string): string[] {
         .filter(Boolean),
     ),
   )
+}
+
+export class UnsupportedDocumentError extends Error {
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'UnsupportedDocumentError'
+  }
+}
+
+export interface SaveDocumentInput {
+  repo: WorkspaceRepository
+  file: Blob
+  kind: DocumentKind
+  /** The date printed on the document, `YYYY-MM-DD`, if the tenant gives one. */
+  documentDate?: string
+  note: string
+  nowISO: string
+  requestTs?: LiveCaptureDeps['requestTs']
+  /** Already read and checked with readDocument. */
+  prepared?: Awaited<ReturnType<typeof readDocument>>
+}
+
+/**
+ * Saves a rental agreement, receipt, invoice, deduction statement or message. The type is read from the file's
+ * bytes, not its name. Documents are private by default: they are not shared or exported until the tenant
+ * includes them. Their date is the one the tenant gives, labelled self-reported.
+ */
+/** Reads and checks a document before anything is saved. Throws UnsupportedDocumentError with a message for the user. */
+export async function readDocument(file: Blob, kind: DocumentKind): Promise<{ bytes: Uint8Array; mime: NonNullable<ReturnType<typeof sniffMime>> }> {
+  if (!DOCUMENT_KINDS.includes(kind)) throw new UnsupportedDocumentError('Choose what kind of document this is.')
+  if (file.size === 0) throw new UnsupportedDocumentError('This file is empty.')
+  if (file.size > MAX_EVIDENCE_BYTES) throw new UnsupportedDocumentError('Documents must be under 15 MB.')
+  const bytes = await readFileBytes(file)
+  const mime = sniffMime(bytes)
+  if (!mime) throw new UnsupportedDocumentError('Use a PDF, or a photo or screenshot of the document (JPEG, PNG, WebP or HEIC).')
+  return { bytes, mime }
+}
+
+export async function saveDocument(input: SaveDocumentInput): Promise<{ timestamped: boolean }> {
+  const { bytes, mime } = input.prepared ?? (await readDocument(input.file, input.kind))
+  const dated = input.documentDate && /^\d{4}-\d{2}-\d{2}$/.test(input.documentDate)
+  const sha256 = await sha256Hex(bytes)
+  const timestamp = await stampAtImport(input.repo, sha256, input.requestTs)
+  await input.repo.addEvidence({
+    kind: input.kind,
+    roomId: '',
+    phase: 'other',
+    inPacket: false,
+    bytes,
+    mime,
+    sha256,
+    capturedAtUtc: dated ? `${input.documentDate}T12:00:00.000Z` : input.nowISO,
+    provenance: 'retro_manual',
+    flags: dated ? [] : ['no_document_date'],
+    tags: [],
+    note: input.note,
+    timestamp,
+  })
+  return { timestamped: Boolean(timestamp) }
 }

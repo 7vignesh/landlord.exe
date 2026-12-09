@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Calculator, Camera, Layers, Play } from 'lucide-react'
+import { ArrowRight, FileCheck2, Play, Scale, ShieldCheck } from 'lucide-react'
 import { BrandMark } from '@/components/BrandMark'
 import { PrivacyBanner } from '@/components/PrivacyBanner'
 import { SiteHeader } from '@/components/SiteHeader'
@@ -18,27 +18,36 @@ const DEMO = getDemoWorkspace()
 const DEMO_AUDIT = runAssessment(assessmentInputFrom(DEMO))
 const DEMO_PHOTOS = DEMO.evidence.length
 
-const STEPS = [
+/** The three reasons people arrive. Each opens one path; nothing else is needed to start. */
+const ENTRIES = [
   {
-    n: '01',
-    icon: Camera,
-    title: 'Seal Move-In Baseline',
-    body: 'Photograph each room. Every photo is hashed (SHA-256) in your browser and stamped with an RFC 3161 timestamp. Already moved in? Import camera-roll photos, honestly labelled as self-reported.',
+    key: 'protect',
+    icon: ShieldCheck,
+    eyebrow: 'Protect',
+    title: 'I am moving in',
+    body: 'Photograph each room now. Each photo is fingerprinted on your phone and, where a time authority is available, timestamped. At move-out, line up the same angles.',
+    to: '/start/protect',
+    cta: 'Document my place',
   },
   {
-    n: '02',
-    icon: Layers,
-    title: 'Align Move-Out Diff',
-    body: 'Your move-in photo floats over the camera as a ghost, so the move-out shot matches the angle. Then compare with the before/after slider.',
+    key: 'dispute',
+    icon: Scale,
+    eyebrow: 'Dispute',
+    title: 'My landlord kept part of my deposit',
+    body: 'Start from their deductions, with or without move-in photos. See which charges your evidence supports, what is still missing, and a fair refund range.',
+    to: '/start/dispute',
+    cta: 'Review deductions',
   },
   {
-    n: '03',
-    icon: Calculator,
-    title: 'Audit & Export Packet',
-    body: 'Enter what the landlord claims. Pre-existing damage, wear and tear, and missing invoices are flagged by fixed rules. Export a polite settlement packet.',
+    key: 'verify',
+    icon: FileCheck2,
+    eyebrow: 'Verify',
+    title: 'Someone sent me a bundle',
+    body: 'Check a ClearDeposit evidence bundle in your browser, without an account. Nothing is uploaded. Or check it yourself with OpenSSL.',
+    to: '/verify',
+    cta: 'Check a bundle',
   },
 ] as const
-
 function ReconciliationPreview() {
   const t = DEMO_AUDIT.totals
   const ranged = t.pendingCents > 0
@@ -99,7 +108,7 @@ export default function Landing() {
               <p className="eyebrow flex items-center gap-2"><span className="inline-block size-1.5 rounded-full bg-signal" aria-hidden /> {APP_NAME} · {APP_DESCRIPTOR}</p>
               <h1 className="mt-4 text-[2.15rem] leading-[1.08] font-bold tracking-[-0.025em] text-balance sm:text-5xl lg:text-[3.4rem]">{APP_TAGLINE}</h1>
               <p className="mt-5 max-w-xl text-base text-ink-2 sm:text-lg">
-                Landlords often keep part of a deposit for damage that was already there, normal wear, or work they never itemized. Bring sealed evidence and a calm, line-by-line calculation to the conversation.
+                Document your rental, challenge deductions your evidence does not support, and settle with a record anyone can check. Fixed, published rules; no guesses, and no legal advice.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link
@@ -120,27 +129,24 @@ export default function Landing() {
           </div>
         </section>
 
-        <section aria-labelledby="workflow-heading" className="border-b border-hairline bg-sheet">
+        <section aria-labelledby="paths-heading" className="border-b border-hairline bg-sheet">
           <div className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
-            <p className="eyebrow">Workflow</p>
-            <h2 id="workflow-heading" className="mt-1 text-2xl font-bold tracking-[-0.02em]">Three steps, one sealed record</h2>
-            <ol className="mt-6 grid grid-cols-1 overflow-hidden rounded-2xl border border-hairline md:grid-cols-3">
-              {STEPS.map(({ n, icon: Icon, title, body }, i) => (
-                <li key={n} className={cn('relative min-w-0 bg-sheet p-5 sm:p-6', i > 0 && 'border-t border-hairline md:border-t-0 md:border-l')}>
-                  <span className="grid size-9 place-items-center rounded-lg border border-hairline bg-paper text-ink">
-                    <Icon className="size-4" aria-hidden />
-                  </span>
-                  <h3 className="mt-4 text-base font-semibold">
-                    <span className="figure text-signal">{n}.</span> {title}
-                  </h3>
-                  <p className="mt-1.5 text-sm text-ink-3">{body}</p>
-                  {i < STEPS.length - 1 && <ArrowRight className="absolute top-1/2 -right-2.5 z-10 hidden size-5 -translate-y-1/2 rounded-full border border-hairline bg-sheet p-0.5 text-ink-3 md:block" aria-hidden />}
+            <h2 id="paths-heading" className="text-2xl font-bold tracking-[-0.02em]">Where are you?</h2>
+            <ul className="mt-6 grid grid-cols-1 gap-3 md:grid-cols-3">
+              {ENTRIES.map(({ key, icon: Icon, eyebrow, title, body, to, cta }) => (
+                <li key={key} className="min-w-0">
+                  <Link to={to} className="group flex h-full flex-col rounded-2xl border border-hairline bg-paper p-5 transition-colors duration-150 hover:border-ink sm:p-6" data-testid={`entry-${key}`}>
+                    <span className="grid size-9 place-items-center rounded-lg border border-hairline bg-sheet text-ink"><Icon className="size-4" aria-hidden /></span>
+                    <p className="eyebrow mt-4">{eyebrow}</p>
+                    <h3 className="mt-0.5 text-base font-semibold">{title}</h3>
+                    <p className="mt-1.5 flex-1 text-sm text-ink-3">{body}</p>
+                    <span className="mt-4 flex items-center gap-1 text-sm font-semibold text-ink">{cta} <ArrowRight className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" aria-hidden /></span>
+                  </Link>
                 </li>
               ))}
-            </ol>
+            </ul>
           </div>
         </section>
-
         <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 px-4 py-12 sm:px-6">
           <section aria-labelledby="tiers-heading" className="surface p-5 sm:p-6">
             <p className="eyebrow">Evidence tiers</p>
@@ -149,7 +155,7 @@ export default function Landing() {
               <div className="rounded-xl border border-hairline bg-paper p-4">
                 <p className="figure text-xs text-ink-3">Tier 1</p>
                 <ToneBadge tone="emerald" className="mt-2">{PROVENANCE_LABELS.live_tsa}</ToneBadge>
-                <p className="mt-2 text-sm text-ink-2">Taken in the app. The photo&apos;s hash is stamped by an independent time authority, so the time does not rest on your word or your phone clock.</p>
+                <p className="mt-2 text-sm text-ink-2">Taken in the app and fingerprinted on the spot. With a time authority, a token shows the exact file existed by that time; without one, it joins a labelled hash chain.</p>
               </div>
               <div className="rounded-xl border border-hairline bg-paper p-4">
                 <p className="figure text-xs text-ink-3">Tier 2</p>

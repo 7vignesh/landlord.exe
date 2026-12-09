@@ -4,30 +4,42 @@ import { ToneBadge } from '@/components/badges'
 import { EvidenceCard } from '@/components/EvidenceCard'
 import { LiveCaptureDialog } from '@/components/LiveCaptureDialog'
 import { RetroImportDialog } from '@/components/RetroImportDialog'
-import { ShareStatusBar } from '@/components/ShareStatusBar'
+import { DocumentsPanel } from '@/components/DocumentsPanel'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { PROVENANCE_LABELS } from '@/lib/provenance'
+import { cn } from '@/lib/utils'
 
+/** Protect mode, step 1: photos of each room at move-in, plus the documents from the start of the tenancy. */
 export default function Baseline() {
+  return (
+    <div className="grid grid-cols-1 gap-8">
+      <PhotoEvidence variant="protect" />
+      <DocumentsPanel intro="Your rental agreement and the receipt for the deposit you paid." />
+    </div>
+  )
+}
+
+/**
+ * Photos by room. Protect: live capture first. Dispute: importing photos you already have comes first,
+ * because a tenant answering deductions usually cannot go back and take move-in photos.
+ */
+export function PhotoEvidence({ variant }: { variant: 'protect' | 'dispute' }) {
   const { ws } = useWorkspace()
   const [roomId, setRoomId] = useState(ws.rooms[0]?.id ?? '')
   const [live, setLive] = useState(false)
   const [retro, setRetro] = useState(false)
-  const baseline = ws.evidence.filter((e) => e.phase === 'move_in')
+  const baseline = ws.evidence.filter((e) => e.phase === 'move_in' && (e.kind ?? 'photo') === 'photo')
   const room = ws.rooms.find((r) => r.id === roomId) ?? ws.rooms[0]
   const tier2 = baseline.filter((e) => e.provenance === 'retro_exif' || e.provenance === 'retro_manual').length
 
   return (
     <div className="grid grid-cols-1 gap-6">
-      <ShareStatusBar />
-
       <section aria-labelledby="baseline-heading" className="grid grid-cols-1 gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="eyebrow">Step 01</p>
-            <h2 id="baseline-heading" className="mt-0.5 text-xl font-bold tracking-[-0.02em]">Move-in baseline</h2>
+            <h2 id="baseline-heading" className="text-xl font-bold tracking-[-0.02em]">{variant === 'protect' ? 'Move-in photos' : 'Photos you already have'}</h2>
             <p className="mt-0.5 text-sm text-ink-3">
               <span className="figure text-ink-2">{baseline.length}</span> photo{baseline.length === 1 ? '' : 's'} across <span className="figure text-ink-2">{ws.rooms.length}</span> rooms
               {tier2 > 0 && <> · <span className="figure text-ink-2">{tier2}</span> self-reported</>}
@@ -36,8 +48,12 @@ export default function Baseline() {
         </div>
 
         {/* Two distinct upload paths. Tier 1 is the primary action; Tier 2 is the honest fallback. */}
+        {variant === 'dispute' && (
+          <p className="max-w-2xl text-sm text-ink-3">Photos from when you moved in, even from your camera roll or a chat, help answer charges for damage that was already there. They are labelled as self-reported, because their dates come from the file or from you.</p>
+        )}
+        {/* Grid order puts importing first for disputes; the reading order follows it. */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-sheet p-4">
+          <div className={cn('flex min-w-0 flex-col gap-3 rounded-xl border border-hairline bg-sheet p-4', variant === 'dispute' && 'order-2')}>
             <div className="flex items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-obsidian text-snow"><Camera className="size-4" aria-hidden /></span>
               <div className="min-w-0">
@@ -51,7 +67,7 @@ export default function Baseline() {
               <Button type="button" onClick={() => setLive(true)} disabled={!room}><Camera aria-hidden /> Live capture (Tier 1)</Button>
             </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4">
+          <div className={cn('flex min-w-0 flex-col gap-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/40 p-4', variant === 'dispute' && 'order-1')}>
             <div className="flex items-start gap-3">
               <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-amber-300 bg-sheet text-amber-900"><History className="size-4" aria-hidden /></span>
               <div className="min-w-0">

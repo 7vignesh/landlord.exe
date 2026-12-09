@@ -73,7 +73,7 @@ describe('readExif (real bytes through exifr)', () => {
 })
 
 describe('evaluateRetroFlags', () => {
-  const base = { leaseStartISO: '2023-09-01', nowISO: '2026-01-01T00:00:00.000Z' }
+  const base: { leaseStartISO: string | null; nowISO: string } = { leaseStartISO: '2023-09-01', nowISO: '2026-01-01T00:00:00.000Z' }
   it('has no flags for a normal EXIF date on or before the lease start', () => {
     expect(evaluateRetroFlags({ ...base, hasExifDate: true, hasOffset: true, capturedAtUtc: '2023-09-01T10:00:00.000Z' })).toEqual([])
   })
@@ -87,5 +87,9 @@ describe('evaluateRetroFlags', () => {
   it('flags a missing EXIF date and a missing offset', () => {
     expect(evaluateRetroFlags({ ...base, hasExifDate: false, hasOffset: false, capturedAtUtc: '2023-08-30T12:00:00.000Z' })).toEqual(['no_exif_date'])
     expect(evaluateRetroFlags({ ...base, hasExifDate: true, hasOffset: false, capturedAtUtc: '2023-08-30T12:00:00.000Z' })).toEqual(['offset_unknown'])
+  })
+
+  it('skips the after-move-in check when the move-in date is not known', () => {
+    expect(evaluateRetroFlags({ ...base, leaseStartISO: null, hasExifDate: true, hasOffset: true, capturedAtUtc: '2024-05-01T10:00:00.000Z' })).toEqual([])
   })
 })

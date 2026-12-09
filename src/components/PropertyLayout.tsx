@@ -100,7 +100,7 @@ function Shell() {
               </div>
               <div>
                 <dt className="eyebrow">Tenancy</dt>
-                <dd className="figure mt-0.5 text-sm text-ink-2">{formatDate(ws.lease.startISO)} → {formatDate(ws.lease.endISO)}</dd>
+                <dd className="figure mt-0.5 text-sm text-ink-2">{ws.lease.startISO ? formatDate(ws.lease.startISO) : 'Move-in ?'} → {formatDate(ws.lease.endISO)}</dd>
               </div>
               <div>
                 <dt className="eyebrow">Sealed</dt>
