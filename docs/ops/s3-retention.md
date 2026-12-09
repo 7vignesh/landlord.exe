@@ -58,3 +58,31 @@ Note: the Amplify S3 integration may reapply its own CORS or lifecycle on reconn
 
 - `node scripts/check-bucket-posture.mjs <bucket>` is read-only and belongs in the production smoke list.
 - Monthly: HEAD the oldest evidence object to confirm it still exists.
+
+## Staging prefix (added 2026-12-12, not yet deployed)
+
+Browser uploads now go to `tmp/<workspaceId>/<uuid>`. The server validates the staged bytes and copies them to the permanent key `<workspaceId>/<uuid>` (`CopySourceIfMatch` on the validated ETag, then a length and SHA-256 check of the copy). Presigned URLs are never issued for permanent keys, so a replayed URL cannot recreate deleted evidence.
+
+Retention of staged objects:
+
+| Case | Removed by | Worst case |
+|---|---|---|
+| Finalized, deleted or rejected upload | The server immediately, and again after the URL expires (queued) | Until the next sweep after URL expiry |
+| Replay of an old URL (after finalize, delete or purge) | The sweep: any `tmp/` object no live reservation holds | Until the next sweep (every 2 minutes per running instance, plus on evidence requests) |
+| Abandoned upload | The sweep, once the 15-minute reservation expires | Reservation lifetime plus next sweep |
+| No server instance running for a long time | Lifecycle rule below, once approved | 1 day (S3 lifecycle runs about daily) |
+
+Staged objects are private, SSE-S3 encrypted, and covered by the same CORS (the PUT goes to the same bucket). Physical deletion of a replayed staged object is not immediate; the table above is the honest bound.
+
+### Prepared, needs approval: staging-only lifecycle rule
+
+`ops/s3/lifecycle-with-staging.json` adds `expire-staging-uploads-after-1-day` for prefix `tmp/` only; committed evidence keys never expire. `check-bucket-posture.mjs` already allows expiry only under `tmp/`.
+
+```powershell
+$b = "cleardeposit-evidence-<account-id>-us-east-1"
+aws s3api get-bucket-lifecycle-configuration --bucket $b > ops/s3/previous-lifecycle-2.json   # backup
+aws s3api put-bucket-lifecycle-configuration --bucket $b --lifecycle-configuration file://ops/s3/lifecycle-with-staging.json
+node scripts/check-bucket-posture.mjs $b us-east-1   # expect: note "applies to tmp/ only", OK
+```
+
+Rationale: a backstop for staged uploads when no server instance runs the sweep. Without it the sweep alone bounds retention while the app is in use.

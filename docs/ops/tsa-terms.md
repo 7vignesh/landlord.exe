@@ -79,3 +79,19 @@ Three requests on 2026-12-10 (SHA-256, SHA-512, and no-nonce, spaced seconds apa
 6. Re-check the certificates on the FreeTSA site monthly (they announce changes only there) and re-run `check-bucket-posture`-style smoke for timestamps.
 
 Because FreeTSA is best effort with no SLA, the hash-chain fallback must stay and must stay labelled.
+
+
+---
+
+# Update 2026-12-12: retry and alternatives
+
+| Provider | What was tried | Result | Decision |
+|---|---|---|---|
+| FreeTSA (`https://freetsa.org/tsr`, `http://freetsa.org/tsr`, `https://www.freetsa.org/tsr`) | Three more requests, 3 s apart (within 1 request/second/IP): `openssl ts -query -sha256 -cert` and `-sha512`, `Content-Type: application/timestamp-query`, the documented format | All `HTTP 500`, `text/html` error page, as on 2026-12-10. No token obtained | **Not enabled.** Compatibility unproven |
+| Stanford Trusted Timestamping (`timestamp.stanford.edu`, `github.com/bil/timestamping`) | Read the site and repository | It is not itself a time-stamping authority: it relays each hash to DigiCert, IdenTrust, GlobalSign, Sectigo, Microsoft and Apple, and **publishes submitted hashes and timestamps daily**. The underlying providers' permission for evidence use is the same open question as before, and publication of every evidence hash is a privacy change for tenants | **Not suitable** |
+
+Production timestamping stays disabled: `TSA_UPSTREAMS` unset, `PRODUCTION_ANCHORS` empty, `/api/health` reports `timestamping: false`. Captures use the labelled hash chain, manifests export as `UNANCHORED`, and the Verify page says "Intact, but not anchored". Nothing is described as independently timestamped.
+
+Throttling when a provider is enabled: `minIntervalMs` is per process. With more than one compute instance the combined rate can exceed one per second per IP. Before enabling FreeTSA, either pin the deployment to one instance or accept that excess requests are skipped (the capture then falls back to the hash chain; nothing is weakened). A shared limiter was not built (scope).
+
+Next step for a person: contact FreeTSA (the site's contact details) about the HTTP 500, or choose a paid RFC 3161 provider with written terms; then follow "Ready to enable" above.

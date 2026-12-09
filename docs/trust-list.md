@@ -23,3 +23,14 @@ The server uses the same `PRODUCTION_ANCHORS` to decide whether a capture is sto
 - Not checked: revocation (offline verifier; stated in every result).
 
 Out-of-profile tokens return `unsupported` or `fail` with a reason code, never `pass`. Adversarial cases: `src/lib/verify/pkiProfile.test.ts`.
+## Token trust levels (stored and shown)
+
+| Level | Meaning | Shown as |
+|---|---|---|
+| `server_validated` | The server verified the token against the file's stored bytes and a configured production root when the item was saved | `SHA-256 + RFC 3161 token`, emerald |
+| `legacy_unvalidated` | Recorded before the server checked tokens (every pre-migration-5 row). Kept, never upgraded silently | `SHA-256 + RFC 3161 token (not validated)`, amber, and "Recorded token; not validated by this server" |
+| demonstration | Seeded demo token, or a token under the public demonstration root | `SHA-256 + TSA (simulated)` / "Demonstration only" |
+| failed / unsupported | A presented token that did not verify | Not stored; the item is saved as hash-chain with flag `timestamp_not_verified` |
+| hash chain | No external time | `SHA-256 + hash chain` |
+
+Exported bundles include legacy tokens; the verifier checks them independently and reports them as unverifiable or invalid unless they verify against its own trusted roots.

@@ -24,6 +24,7 @@ import { readExifBytes, exifToUtcIso } from '../src/lib/exif'
 import { revokeAllShareLinks } from '../src/lib/repo/shareLinks'
 import { DEMO_ANCHOR, demoAuthority } from '../tests/support/testTsa'
 import { EvidenceBucket } from './s3'
+import { purgeAccount } from './accountPurge'
 
 const URL_ = 'http://localhost:3001'
 const KEY = 'hpk_v1.local'
@@ -602,5 +603,34 @@ describe.skipIf(!up)('server-controlled evidence (local stack)', () => {
     expect(await revokeAllShareLinks(A.client, w.ws)).toBe(3)
     for (const t of tokens) expect((await fetch(`${base}/api/share/${t}`)).status).toBe(404)
     expect(await revokeAllShareLinks(A.client, w.ws)).toBe(0) // already revoked: no duplicate events
+  })
+  // ---- N4: purge-first account deletion ---------------------------------------------------------------------
+
+  it('purges an account (committed and in-flight uploads) before its identity may be deleted', async () => {
+    const C = await signUp('c')
+    const w = await newWorkspace(C)
+    const owner = ((await admin.from('workspaces').select('owner_id').eq('id', w.ws).single()).data as Row).owner_id as string
+    expect((await save(jpeg(1800), { jwt: C.jwt, ws: w.ws, room: w.room })).finalize!.status).toBe(200)
+    const data = jpeg(1850) // an upload that is reserved and stored but never finalized
+    const reserve = await call(C.jwt, 'POST', '/api/evidence/upload-url', { workspaceId: w.ws, mime: 'image/jpeg', bytes: data.length, sha256: sha(data) })
+    const r = withKey((await reserve.json()) as { reservationId: string; url: string; headers: Record<string, string> })
+    await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
+
+    const dry = await purgeAccount(config, bucket, owner, { apply: false })
+    expect(dry).toMatchObject({ workspaces: 1, readyToDeleteIdentity: false })
+    expect(dry.objectsRemaining).toBeGreaterThan(0)
+
+    const first = await purgeAccount(config, bucket, owner, { apply: true })
+    expect(first.objectsRemaining).toBe(0)
+    expect(first.replayableUntilUtc).not.toBeNull() // the URL above can still be replayed
+    expect(first.readyToDeleteIdentity).toBe(false)
+
+    // A replay in that window only lands in tmp/, and the next run removes it.
+    await fetch(r.url, { method: 'PUT', headers: r.headers, body: new Uint8Array(data) })
+    const later = await purgeAccount(config, bucket, owner, { apply: true, nowMs: Date.now() + 10 * 60_000 })
+    expect(later).toMatchObject({ objectsRemaining: 0, replayableUntilUtc: null, readyToDeleteIdentity: true })
+    expect(((await admin.from('workspaces').select('id').eq('owner_id', owner)).data as Row[])).toHaveLength(0)
+    expect(await bucket.count(`${w.ws}/`)).toBe(0)
+    expect(await bucket.count(`tmp/${w.ws}/`)).toBe(0)
   })
 })

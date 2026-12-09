@@ -34,6 +34,9 @@ node scripts/smoke.mjs https://handoverproof.amplify.app     # browser: demo, Ve
 | B3 | Live capture of a small image: hash-chain fallback while no authority is configured; RFC 3161 token once one is |
 | B4 | Upload round trip from the production origin: reserve, presigned PUT (SSE, checksum, signed length), finalize. CORS was fixed 2026-12-10 |
 | B4b | Oversize and false-size uploads against real S3: PUT a body longer than the reserved size to the presigned URL -> 403 from S3 (signature covers `content-length`); finalize after a wrong-type upload -> 422 and the object is gone |
+| B4d | **N1 replay check (real S3)**: the presigned URL's path starts with `/tmp/`; after finalize the evidence row's `storage_key` is outside `tmp/`. Delete the item, then replay the same PUT within 5 minutes: the permanent key stays absent (HeadObject 404), the replayed `tmp/` object is gone after the next sweep (at most a few minutes while the app is running). Repeat after a purge |
+| B4e | `CopySourceIfMatch` on real S3: finalize succeeds (copy accepted with the validated ETag); the permanent object has SSE-S3 and a SHA-256 checksum equal to the item's hash (`head-object --checksum-mode ENABLED`) |
+| B4f | A token-bearing capture is stored with `validation = server_validated` only once a production root is configured; until then it is `live_chain` |
 | B4c | Concurrent reservations on one workspace stop at 100 items / 240 MB |
 | B5 | Upload a PDF document; a renamed non-PDF is refused; the 101st file is refused |
 | B6 | Add charges, see the range, open the report |
