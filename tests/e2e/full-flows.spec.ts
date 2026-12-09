@@ -587,7 +587,8 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     expect((await asB.from('share_events').select('id').eq('share_link_id', linkA.id)).data).toEqual([])
     expect((await asB.from('workspaces').update({ name: 'hijacked' }).eq('id', propertyId).select()).data).toEqual([])
     expect((await asB.from('claims').delete().eq('workspace_id', propertyId).select()).data).toEqual([])
-    expect((await asB.from('evidence_items').delete().eq('workspace_id', propertyId).select()).data).toEqual([])
+    // Clients can no longer delete evidence through the Data API at all (server route only); B's attempt is refused outright.
+    expect((await asB.from('evidence_items').delete().eq('workspace_id', propertyId).select()).error).not.toBeNull()
     expect((await asB.from('rooms').insert({ workspace_id: propertyId, name: 'Injected' }).select()).error).not.toBeNull()
     expect(
       (await asB.from('evidence_items').insert({ workspace_id: propertyId, room_id: roomA.id, phase: 'move_in', storage_key: `${propertyId}/injected`, sha256: 'a'.repeat(64), mime: 'image/jpeg', bytes: 1, provenance: 'live_chain' }).select()).error,
@@ -643,7 +644,9 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     expect(await bucket.count(`${propertyId}/`)).toBe(0)
     const receipt = (await adminDb.from('purge_receipts').select('objects_deleted, rows_deleted').eq('workspace_id', propertyId).single()).data!
     expect(receipt.objects_deleted).toBe(4)
-    expect((await adminDb.from('claims').select('id').eq('workspace_id', propertyId)).data).toHaveLength(2)
+    // Purge now also removes claims and saved calculations (they hold the tenant's descriptions); the property record stays.
+    expect((await adminDb.from('claims').select('id').eq('workspace_id', propertyId)).data).toEqual([])
+    expect((await adminDb.from('audit_runs').select('id').eq('workspace_id', propertyId)).data).toEqual([])
 
     // The old landlord link no longer opens anything.
     const res = await fetch(shareUrl.replace('/share/', '/api/share/'))

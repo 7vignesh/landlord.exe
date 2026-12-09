@@ -29,3 +29,53 @@ Content was summarised from those pages. I did not find a statement on any of th
 ## Volume (for the conversation with a provider)
 
 One request per live capture, one per import (D2), one per exported bundle. Only a 32-byte SHA-256 leaves the server. Per-user limit 40 per minute, per-address 120 per minute. A tenant documenting a four-room flat makes roughly 20 to 60 requests in total.
+
+
+---
+
+# Update 2026-12-10: FreeTSA investigation (remediation pass)
+
+Sources read today: <https://freetsa.org/freetsa.html> (usage policy), <https://www.freetsa.org/index_en.php> (services), and the certificates at `https://freetsa.org/files/cacert.pem` and `tsa.crt`. `https://freetsa.org/tsr` is the POST endpoint (a GET answers 403).
+
+## Terms as published
+
+| Question | Answer from the provider's page |
+|---|---|
+| Automated use for evidence hashes | Allowed in effect: "Projects and applications may incorporate FreeTSA timestamps". Commercial use is allowed without a licence. Attribution is appreciated, not required |
+| Rate limit | One request per second per IP address |
+| Availability | Best effort. No SLA, no restoration time |
+| Logs and privacy | No general logs. Requester IP addresses are recorded for abuse handling, retention varies. Hashes are not stored |
+| Certificate changes | Announced only on the website. No mailing list |
+| Hosting | RackNerd. Higher rates need a EUR 500 per year dedicated instance (not needed here) |
+
+## Certificates (downloaded 2026-12-10, inspected with OpenSSL 3.2.0)
+
+| | Root CA (`cacert.pem`) | TSA (`tsa.crt`) |
+|---|---|---|
+| Key | RSA 4096 | EC P-384 (secp384r1) |
+| Signature | sha512WithRSAEncryption | sha512WithRSAEncryption (by the root) |
+| Valid | 2016-03-13 to 2041-03-07 | 2026-02-15 to 2040-02-02 |
+| Usage | CA:TRUE, certSign, CRLSign | CA:FALSE, critical EKU timeStamping only |
+| SHA-256 fingerprint of the certificate | `A6:37:9E:7C:EC:C0:5F:AA:3C:BF:07:60:13:D7:45:E3:27:BB:BA:A3:8C:0B:9A:F2:24:69:D4:70:1D:18:AA:BC` | `32:E8:41:A9:5C:C1:16:41:01:FF:DE:41:29:8E:F2:FC:75:C1:C4:37:2E:F0:95:E8:8A:6B:BD:47:DF:B1:91:FC` |
+| SHA-256 of the root's public key (DER) | `f37fe349adce96a7c67fe337e16c275ba50a84553b250fd40a4f22f9f77590c0` | |
+
+The verifier already supports P-256 and P-384 signer keys and ecdsa-with-SHA256/384/512, so the algorithms are inside the supported profile on paper.
+
+## Live test: not completed
+
+Three requests on 2026-12-10 (SHA-256, SHA-512, and no-nonce, spaced seconds apart, one hash each, from one IP) all returned `HTTP 500` with an HTML error page, so no genuine token was obtained. The service may have been down or may reject this client; the cause is not known. Consequences:
+
+- Compatibility with the PKI.js verifier and the OpenSSL steps is **unproven**.
+- **Decision: FreeTSA is NOT enabled.** `TSA_UPSTREAMS` stays unset and `PRODUCTION_ANCHORS` stays empty. A trust root is not pinned for a provider whose tokens have not been verified end to end.
+- The terms are acceptable and the throttle is ready (see below), so this is blocked only on a successful test.
+
+## Ready to enable once a token verifies
+
+1. Obtain a token: `openssl ts -query -data f.txt -sha256 -cert -out req.tsq`, then `curl -H "Content-Type: application/timestamp-query" --data-binary @req.tsq https://freetsa.org/tsr -o resp.tsr`.
+2. `openssl ts -verify -data f.txt -in resp.tsr -CAfile cacert.pem -untrusted tsa.crt` must print `Verification: OK`. Save the token as `tests/fixtures/tsr/real/freetsa-*.tsr` (the real-token slot already exists and its tests run when files are present). Confirm our verifier passes it with the root pinned.
+3. Add the root to `PRODUCTION_ANCHORS` in `src/lib/trustAnchors.ts` with name, SPKI hash above, source URL and date, and record it in `docs/trust-list.md`.
+4. Set `TSA_UPSTREAMS='[{"name":"FreeTSA","url":"https://freetsa.org/tsr","minIntervalMs":1100}]'` for the production environment (needs your approval; it changes production configuration).
+5. Throttle: the relay skips an upstream called less than `minIntervalMs` ago, **per process**. The rate limit is per IP and all requests leave from the compute instance's address, so with several concurrent instances the combined rate could exceed one per second; a skipped upstream just means the capture falls back to the hash chain. That is acceptable at this scale (tens of requests per tenant). Only the 32-byte digest is sent.
+6. Re-check the certificates on the FreeTSA site monthly (they announce changes only there) and re-run `check-bucket-posture`-style smoke for timestamps.
+
+Because FreeTSA is best effort with no SLA, the hash-chain fallback must stay and must stay labelled.
