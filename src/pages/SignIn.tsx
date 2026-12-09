@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useAuth } from '@/hooks/useAuth'
-import { backend, backendConfigured } from '@/lib/backend'
+import { backend, backendConfigured, isLocalBackend } from '@/lib/backend'
 import { DEMO_WORKSPACE_ID } from '@/lib/demo/seed'
 import { cn } from '@/lib/utils'
 
@@ -61,7 +61,11 @@ export default function SignIn() {
         return
       }
       if (mode === 'up' && !res.data?.session) {
-        setNotice('Account created. Check your email to verify it, then sign in. On the local stack, open Mailpit at http://localhost:8025.')
+        setNotice(
+          isLocalBackend()
+            ? 'Account created. Check your email to verify it, then sign in. On the local stack, open Mailpit at http://localhost:8025.'
+            : 'Account created. Check your email inbox for the verification link, then sign in.',
+        )
         setMode('in')
         return
       }
