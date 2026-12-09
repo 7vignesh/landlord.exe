@@ -20,6 +20,8 @@ export interface RequestTimestampOptions {
   fetchFn?: typeof fetch
   endpoint?: string
   timeoutMs?: number
+  /** The signed-in user's access token. The relay requires it. */
+  authToken?: string
   /** Fixed nonce for tests. */
   nonce?: Uint8Array
 }
@@ -35,7 +37,7 @@ export async function requestTimestamp(sha256Hex: string, options: RequestTimest
     const req = buildTimeStampReq(sha256Hex, options.nonce ?? randomNonce())
     const res = await fetchFn(options.endpoint ?? TIMESTAMP_ENDPOINT, {
       method: 'POST',
-      headers: { 'content-type': TIMESTAMP_QUERY_CONTENT_TYPE },
+      headers: { 'content-type': TIMESTAMP_QUERY_CONTENT_TYPE, ...(options.authToken ? { authorization: `Bearer ${options.authToken}` } : {}) },
       body: req.der as BodyInit,
       signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
     })

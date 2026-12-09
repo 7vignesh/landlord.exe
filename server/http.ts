@@ -52,9 +52,19 @@ export function bearer(req: IncomingMessage): string {
   return match[1]
 }
 
-export function clientIp(req: IncomingMessage): string {
-  const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim()
-  return forwarded || req.socket.remoteAddress || 'unknown'
+/**
+ * The caller's address for rate limiting. X-Forwarded-For is a list that every proxy appends to, so only
+ * the entries added by OUR proxies can be trusted; anything to the left may have been written by the client.
+ * TRUSTED_PROXY_HOPS (default 1) is how many proxies sit in front of this server: the address that the
+ * outermost one saw is the entry that many places from the right.
+ */
+export function clientIp(req: IncomingMessage, hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 1)): string {
+  const entries = String(req.headers['x-forwarded-for'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const trusted = hops > 0 && entries.length >= hops ? entries[entries.length - hops] : undefined
+  return trusted || req.socket.remoteAddress || 'unknown'
 }
 
 /** A small fixed-window rate limiter per key (IP). Enough to stop the public routes being used as an open relay. */

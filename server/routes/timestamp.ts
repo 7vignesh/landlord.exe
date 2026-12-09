@@ -9,7 +9,14 @@ export const TSA_UPSTREAMS = [
   { name: 'Sectigo', url: 'http://timestamp.sectigo.com' },
 ] as const
 
-const limit = rateLimiter(60, 60_000)
+const limitByIp = rateLimiter(120, 60_000)
+const limitByUser = rateLimiter(40, 60_000)
+
+export interface TimestampDeps {
+  fetchFn?: typeof fetch
+  /** Resolves the signed-in user's id, or throws 401. */
+  authenticate: (req: IncomingMessage) => Promise<{ userId: string }>
+}
 
 /** Accept only a small, well-formed TimeStampReq (version, SHA-256 imprint, optional nonce/certReq). */
 function assertTimeStampReq(body: Buffer): void {
@@ -30,8 +37,13 @@ function assertTimeStampReq(body: Buffer): void {
  * POST /api/timestamp, body `application/timestamp-query` (DER TimeStampReq). Relays to the first
  * authority that answers and returns its `.tsr` unchanged; the browser verifies imprint and nonce itself.
  */
-export async function timestampRoute(req: IncomingMessage, res: ServerResponse, fetchFn: typeof fetch = fetch): Promise<void> {
-  limit(clientIp(req))
+export async function timestampRoute(req: IncomingMessage, res: ServerResponse, deps: TimestampDeps): Promise<void> {
+  const fetchFn = deps.fetchFn ?? fetch
+  // Cheap checks first, so an unauthenticated flood never reaches the database.
+  limitByIp(clientIp(req))
+  if (!req.headers.authorization) throw new HttpError(401, 'unauthorized', 'Sign in to timestamp evidence.')
+  const { userId } = await deps.authenticate(req)
+  limitByUser(userId)
   if (req.headers['content-type'] !== 'application/timestamp-query') throw new HttpError(415, 'unsupported_media_type', 'Send application/timestamp-query.')
   const body = await readBody(req, 512)
   assertTimeStampReq(body)

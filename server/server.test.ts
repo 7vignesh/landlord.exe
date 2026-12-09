@@ -5,7 +5,9 @@ import { buildTimeStampReq } from '../src/lib/tsa/request'
 import { fakeTimeStampResponse } from '../src/lib/tsa/testing'
 import { createApp } from './app'
 import { timestampRoute, TSA_UPSTREAMS } from './routes/timestamp'
+import { HttpError } from './backend'
 import type { ServerConfig } from './config'
+import { clientIp } from './http'
 import type { EvidenceBucket } from './s3'
 
 const HASH = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
@@ -27,6 +29,13 @@ async function serve(handler: Parameters<typeof createServer>[1]): Promise<{ url
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server }
 }
 
+const asUser = async () => ({ userId: 'user-1' })
+const authHeader = { authorization: 'Bearer test.jwt.value' }
+const failOnError = (e: { status?: number }, res: import('node:http').ServerResponse) => {
+  res.writeHead(e.status ?? 500)
+  res.end()
+}
+
 describe('POST /api/timestamp relay', () => {
   it('fails over to the next authority and labels the one that answered', async () => {
     const calls: string[] = []
@@ -35,8 +44,8 @@ describe('POST /api/timestamp relay', () => {
       if (String(url).includes('digicert')) return new Response('down', { status: 503 })
       return new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit)
     }
-    const { url, server } = await serve((req, res) => void timestampRoute(req, res, upstream).catch((e) => { res.writeHead(e.status ?? 500); res.end() }))
-    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query' }, body: buildTimeStampReq(HASH, Uint8Array.of(1, 2)).der as BodyInit })
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query', ...authHeader }, body: buildTimeStampReq(HASH, Uint8Array.of(1, 2)).der as BodyInit })
     server.close()
     expect(res.status).toBe(200)
     expect(res.headers.get('x-tsa-name')).toBe('Sectigo')
@@ -44,9 +53,8 @@ describe('POST /api/timestamp relay', () => {
   })
 
   it('is not an open relay: it refuses anything but a small SHA-256 TimeStampReq', async () => {
-    const app = createApp(config, {} as EvidenceBucket)
-    const { url, server } = await serve(app)
-    const post = (body: BodyInit, type = 'application/timestamp-query') => fetch(`${url}/api/timestamp`, { method: 'POST', headers: { 'content-type': type }, body })
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { authenticate: asUser }).catch((e) => failOnError(e, res)))
+    const post = (body: BodyInit, type = 'application/timestamp-query') => fetch(url, { method: 'POST', headers: { 'content-type': type, ...authHeader }, body })
     const results = [
       (await post('hello')).status,
       (await post(new Uint8Array(2000) as BodyInit)).status,
@@ -55,8 +63,54 @@ describe('POST /api/timestamp relay', () => {
     server.close()
     expect(results).toEqual([400, 413, 415])
   })
+
+  it('requires a signed-in user, and never contacts an authority for anyone else', async () => {
+    let upstreamCalls = 0
+    const upstream: typeof fetch = async () => (upstreamCalls++, new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit))
+    const reject = async () => {
+      throw new HttpError(401, 'unauthorized', 'Your session has expired. Sign in again.')
+    }
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: reject }).catch((e) => failOnError(e, res)))
+    const body = buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit
+    const headers = { 'content-type': 'application/timestamp-query' }
+    const noToken = await fetch(url, { method: 'POST', headers, body })
+    const badToken = await fetch(url, { method: 'POST', headers: { ...headers, ...authHeader }, body })
+    server.close()
+    expect([noToken.status, badToken.status]).toEqual([401, 401])
+    expect(upstreamCalls).toBe(0)
+  })
+
+  it('limits each user separately from the address, so one account cannot exhaust the relay', async () => {
+    const upstream: typeof fetch = async () => new Response(fakeTimeStampResponse({ hash: HASH }) as BodyInit)
+    const { url, server } = await serve((req, res) => void timestampRoute(req, res, { fetchFn: upstream, authenticate: async () => ({ userId: 'busy-user' }) }).catch((e) => failOnError(e, res)))
+    const body = buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit
+    const statuses: number[] = []
+    for (let i = 0; i < 45; i++) {
+      statuses.push((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/timestamp-query', ...authHeader }, body })).status)
+    }
+    server.close()
+    expect(statuses.slice(0, 40).every((s) => s === 200)).toBe(true)
+    expect(statuses.slice(40)).toEqual([429, 429, 429, 429, 429])
+  })
 })
 
+describe('clientIp', () => {
+  const req = (xff: string | undefined, remote = '10.0.0.9') =>
+    ({ headers: xff === undefined ? {} : { 'x-forwarded-for': xff }, socket: { remoteAddress: remote } }) as unknown as import('node:http').IncomingMessage
+
+  it('ignores addresses a client wrote to the left of the proxy-added entry', () => {
+    expect(clientIp(req('6.6.6.6, 7.7.7.7, 203.0.113.5'), 1)).toBe('203.0.113.5')
+    expect(clientIp(req('203.0.113.5'), 1)).toBe('203.0.113.5')
+  })
+  it('counts proxy hops from the right', () => {
+    expect(clientIp(req('6.6.6.6, 203.0.113.5, 198.51.100.1'), 2)).toBe('203.0.113.5')
+  })
+  it('falls back to the socket when there is no usable header', () => {
+    expect(clientIp(req(undefined), 1)).toBe('10.0.0.9')
+    expect(clientIp(req('203.0.113.5'), 0)).toBe('10.0.0.9')
+    expect(clientIp(req('203.0.113.5'), 3)).toBe('10.0.0.9')
+  })
+})
 describe('API router', () => {
   let url = ''
   let server: Server
@@ -78,6 +132,11 @@ describe('API router', () => {
       fetch(`${url}/api/workspaces/00000000-0000-0000-0000-000000000000/purge`, { method: 'POST' }),
     ]).then((r) => r.map((x) => x.status))
     expect(statuses).toEqual([401, 401, 401, 401])
+  })
+
+  it('requires a bearer token to timestamp', async () => {
+    const res = await fetch(`${url}/api/timestamp`, { method: 'POST', headers: { 'content-type': 'application/timestamp-query' }, body: buildTimeStampReq(HASH, Uint8Array.of(1)).der as BodyInit })
+    expect(res.status).toBe(401)
   })
 
   it('rejects malformed share tokens without touching the database', async () => {

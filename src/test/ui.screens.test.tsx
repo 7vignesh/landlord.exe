@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { DEMO, preloadPages, renderApp } from './render'
@@ -44,11 +44,22 @@ describe('baseline screen', () => {
   it('shows the exact unacknowledged status and a copyable read-only share link', async () => {
     renderApp(`${DEMO}/baseline`)
     const label = await screen.findByTestId('share-status-label')
-    expect(label.textContent).toBe('Unacknowledged — Notice Sent & Logged (UTC)')
+    expect(label.textContent).toBe('No acknowledgement recorded. Link shared by tenant (self-logged, UTC)')
     const link = screen.getByLabelText('Read-only landlord share link') as HTMLInputElement
     expect(link.readOnly).toBe(true)
     expect(link.value).toMatch(/\/share\/demo$/)
     expect(screen.getByTestId('share-status-bar').textContent).toContain('02 Sep 2025, 09:00 UTC')
+  })
+
+  it('revokes the link after a confirmation, and offers a new one', async () => {
+    renderApp(`${DEMO}/baseline`)
+    await screen.findByTestId('share-status-bar', undefined, { timeout: 8000 })
+    await userEvent.click(await screen.findByRole('button', { name: /^Revoke/ }))
+    expect(screen.getByTestId('share-status-label').textContent).not.toBe('Link revoked (UTC)')
+    await userEvent.click(screen.getByRole('button', { name: /Confirm revoke/ }))
+    await waitFor(() => expect(screen.getByTestId('share-status-label').textContent).toBe('Link revoked (UTC)'))
+    expect(screen.getByRole('button', { name: /Create a new link/ })).toBeTruthy()
+    expect(screen.queryByLabelText('Read-only landlord share link')).toBeNull()
   })
 
   it('has a tab per room and badges Tier 1 and Tier 2 photos differently', async () => {
@@ -65,7 +76,7 @@ describe('baseline screen', () => {
     const card = await screen.findByTestId('fixture-card')
     expect(card.getAttribute('data-provenance')).toBe('retro_exif')
     expect(within(card).getByText('Retroactive / Self-Reported EXIF')).toBeTruthy()
-    expect(within(card).queryByText(/Verified SHA-256/)).toBeNull()
+    expect(within(card).queryByText(/RFC 3161 token/)).toBeNull()
   })
 
   it('opens the Tier 2 import dialog with the honest warning', async () => {
@@ -150,7 +161,7 @@ describe('audit screen', () => {
 })
 
 describe('report', () => {
-  it('lists every claim with its verdict, proof IDs and the final refund', async () => {
+  it('lists every claim with its assessment, proof IDs and the final refund', async () => {
     renderApp(`${DEMO}/report`)
     const report = await screen.findByTestId('report')
     expect(within(report).getAllByTestId('report-claim')).toHaveLength(6)

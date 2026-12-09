@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize, resolve } from 'node:path'
+import { authenticate } from './auth'
 import { HttpError } from './backend'
 import type { ServerConfig } from './config'
 import { sendError, sendJson } from './http'
@@ -23,7 +24,7 @@ export function createApp(config: ServerConfig, bucket = new EvidenceBucket(conf
     const method = req.method ?? 'GET'
     try {
       if (path === '/api/health' && method === 'GET') return sendJson(res, 200, { ok: true })
-      if (path === '/api/timestamp' && method === 'POST') return await timestampRoute(req, res)
+      if (path === '/api/timestamp' && method === 'POST') return await timestampRoute(req, res, { authenticate: (r) => authenticate(r, config) })
       if (path === '/api/evidence/upload-url' && method === 'POST') return await uploadUrlRoute(req, res, config, bucket)
       if (path === '/api/evidence/urls' && method === 'POST') return await downloadUrlsRoute(req, res, config, bucket)
       let m = /^\/api\/evidence\/([^/]+)$/.exec(path)

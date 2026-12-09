@@ -10,7 +10,7 @@ import { EvidenceBucket } from '../../server/s3'
 
 export const BACKEND_URL = 'http://localhost:3001'
 export const PUBLISHABLE_KEY = 'hpk_v1.local'
-export const UNACKNOWLEDGED = 'Unacknowledged — Notice Sent & Logged (UTC)'
+export const UNACKNOWLEDGED = 'No acknowledgement recorded. Link shared by tenant (self-logged, UTC)'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const ROOT = join(here, '..', '..')

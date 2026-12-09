@@ -361,6 +361,13 @@ export class BackendRepository implements WorkspaceRepository {
     unwrap(await backend().from('share_events').insert({ share_link_id: linkId, kind: 'notice_sent' }).select(), 'Could not log the notice')
   }
 
+  async revokeShareLink() {
+    const linkId = await this.latestLinkId()
+    if (!linkId) throw new Error('There is no share link to revoke.')
+    unwrap(await backend().from('share_events').insert({ share_link_id: linkId, kind: 'revoked' }).select(), 'Could not revoke the link')
+    localStorage.removeItem(tokenKey(this.workspaceId))
+  }
+
   async purge(): Promise<PurgeReceipt> {
     // The server deletes the rows as the user (RLS) and the S3 objects under this workspace's prefix.
     const receipt = await apiAsUser<PurgeReceipt>(`/api/workspaces/${this.workspaceId}/purge`, { method: 'POST' })

@@ -40,7 +40,7 @@ export function labelFor(provenance: Provenance): string {
 /** What each label does and does not prove. Shown next to the label in the UI and reports. */
 export const PROVENANCE_EXPLANATIONS: Readonly<Record<Provenance, string>> = {
   live_tsa:
-    'Hashed in the browser and stamped by an independent time authority (RFC 3161). The token proves this exact file existed at that time.',
+    'Hashed in the browser and covered by an RFC 3161 token from an independent time authority. The token shows this exact file existed by that time. It does not show when or where the photo was taken.',
   live_chain:
     'Hashed in the browser and linked into this workspace’s hash chain. The chain proves order within this workspace, not an external time. An RFC 3161 token is requested again later.',
   retro_exif:
@@ -49,9 +49,9 @@ export const PROVENANCE_EXPLANATIONS: Readonly<Record<Provenance, string>> = {
     'Imported after the fact with no capture date in the file. The date was entered by the tenant and is self-reported, not independently timestamped.',
 }
 
-/** Short text for badges. Seeded demo tokens are simulated, so they are never called "Verified". */
+/** Short text for badges. A badge never says "Verified": the token is stored with the photo, and its signature is only checked when a bundle is verified. Seeded demo tokens are simulated and say so. */
 export const PROVENANCE_BADGE_TEXT: Readonly<Record<Provenance, string>> = {
-  live_tsa: 'Verified SHA-256 + TSA',
+  live_tsa: 'SHA-256 + RFC 3161 token',
   live_chain: 'SHA-256 + hash chain',
   retro_exif: PROVENANCE_LABELS.retro_exif,
   retro_manual: PROVENANCE_LABELS.retro_manual,

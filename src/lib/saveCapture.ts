@@ -1,3 +1,5 @@
+import { tryAccessToken } from './api'
+import { requestTimestamp } from './tsa/client'
 import { prepareLiveCapture, prepareRetroImport, type LiveCaptureDeps, type LiveCaptureResult } from './capture'
 import { readExif } from './exif'
 import { isAcceptedImage, readFileBytes } from './files'
@@ -27,7 +29,12 @@ export async function saveLiveCapture(input: SaveLiveInput): Promise<LiveCapture
   if (!isAcceptedImage(mime)) throw new UnsupportedImageError(mime)
   const bytes = await readFileBytes(input.file)
   const chainTip = await input.repo.chainTip()
-  const result = await prepareLiveCapture(bytes, { chainTip, ...input.deps })
+  // The demo makes no network requests, so it never asks a time authority. It falls back to the labelled hash chain.
+  const requestTs: LiveCaptureDeps['requestTs'] =
+    input.repo.kind === 'demo'
+      ? async () => ({ ok: false, errors: ['demo mode makes no network requests'] })
+      : async (hash) => requestTimestamp(hash, { authToken: await tryAccessToken() })
+  const result = await prepareLiveCapture(bytes, { chainTip, requestTs, ...input.deps })
   await input.repo.addEvidence({
     roomId: input.roomId,
     phase: input.phase,

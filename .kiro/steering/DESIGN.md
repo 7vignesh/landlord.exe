@@ -42,7 +42,7 @@ Status colour is semantic and only used in pills (`ToneBadge`): emerald = stands
 ## Copy contracts (do not change without updating tests)
 
 - Provenance labels come from `src/lib/provenance.ts`; outcome labels from `src/lib/audit/labels.ts`; the landlord status from `src/lib/share.ts`.
-- Exact strings that tests assert: `Unacknowledged — Notice Sent & Logged (UTC)`, `Verified SHA-256 + TSA`, `SHA-256 + TSA (simulated)`, `Retroactive / Self-Reported EXIF`, `Launch Live Move-Out Demo (Unit 4B)`, `Sign In / My Properties`, and the tagline in `src/lib/brand.ts`.
+- Exact strings that tests assert: `No acknowledgement recorded. Link shared by tenant (self-logged, UTC)`, `SHA-256 + RFC 3161 token`, `SHA-256 + TSA (simulated)`, `Retroactive / Self-Reported EXIF`, `Launch Live Move-Out Demo (Unit 4B)`, `Sign In / My Properties`, and the tagline in `src/lib/brand.ts`.
 - Keep `data-testid` attributes stable; `scripts/smoke.mjs` and `src/test/*` depend on them.
 
 ## Dark theme

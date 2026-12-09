@@ -105,5 +105,7 @@ export interface WorkspaceRepository {
   removeClaim(id: string): Promise<void>
   createShareLink(): Promise<{ token: string }>
   markNoticeSent(): Promise<void>
+  /** Switches the current link off. The tenant can create a new one afterwards. */
+  revokeShareLink(): Promise<void>
   purge(): Promise<PurgeReceipt>
 }

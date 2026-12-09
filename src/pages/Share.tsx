@@ -15,7 +15,7 @@ import { formatUtc } from '@/lib/format'
 import { APP_AUDIT_CONFIG } from '@/lib/repo/backendRepo'
 import { demoRepository } from '@/lib/repo/demoRepo'
 import type { WorkspaceView } from '@/lib/repo'
-import type { ShareStatus } from '@/lib/share'
+import { SHARE_CAVEAT, SHARE_LABELS, type ShareStatus } from '@/lib/share'
 import { snapshotToView, type ShareSnapshot } from '@/lib/shareSnapshot'
 
 type State =
@@ -112,23 +112,24 @@ export default function Share() {
               </div>
               {state.live && state.status && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-hairline pt-3">
-                  <p className="eyebrow flex items-center gap-1.5"><Scale className="size-3.5" aria-hidden /> Notice status</p>
+                  <p className="eyebrow flex items-center gap-1.5"><Scale className="size-3.5" aria-hidden /> Sharing record</p>
                   <ToneBadge tone={state.acknowledgedAt ? 'emerald' : 'amber'} className="text-[12.5px]">
-                    <span data-testid="share-status-label">{state.acknowledgedAt ? 'Acknowledged by landlord (UTC)' : state.status.label}</span>
+                    <span data-testid="share-status-label">{state.acknowledgedAt ? SHARE_LABELS.acknowledged : state.status.label}</span>
                   </ToneBadge>
                   {(state.acknowledgedAt ?? state.status.atUtc) && (
                     <span className="figure text-xs text-ink-3">{formatUtc((state.acknowledgedAt ?? state.status.atUtc)!)}</span>
                   )}
                   <div className="ml-auto">
                     {state.acknowledgedAt ? (
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800" data-testid="ack-done"><CheckCircle2 className="size-4" aria-hidden /> Receipt acknowledged</span>
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800" data-testid="ack-done"><CheckCircle2 className="size-4" aria-hidden /> Acknowledged</span>
                     ) : (
                       <Button type="button" size="sm" disabled={acking} onClick={() => void acknowledge()}>
-                        {acking && <Loader2 className="animate-spin" aria-hidden />} Acknowledge receipt
+                        {acking && <Loader2 className="animate-spin" aria-hidden />} Acknowledge viewing this packet
                       </Button>
                     )}
                   </div>
                   {ackError && <p role="alert" className="w-full text-xs text-rose-700">{ackError}</p>}
+                  <p className="w-full text-xs text-ink-3">Acknowledging records that this page was viewed. It does not agree to anything in the packet, and your identity is not checked. {SHARE_CAVEAT}</p>
                 </div>
               )}
             </section>

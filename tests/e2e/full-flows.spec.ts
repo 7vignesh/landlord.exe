@@ -30,10 +30,10 @@ async function newPage(browser: Browser, label: string, baseURL: string, project
   return { context, page, guards: attachGuards(page, label) }
 }
 
-const TIER1_BADGES = ['Verified SHA-256 + TSA', 'SHA-256 + hash chain']
+const TIER1_BADGES = ['SHA-256 + RFC 3161 token', 'SHA-256 + hash chain']
 /** The trimmed text of the provenance pill inside `scope` must be exactly one of the Tier 1 labels. */
 async function expectTier1Badge(scope: import('@playwright/test').Locator) {
-  const pill = scope.getByText(/Verified SHA-256 \+ TSA|SHA-256 \+ hash chain/).first()
+  const pill = scope.getByText(/SHA-256 \+ RFC 3161 token|SHA-256 \+ hash chain/).first()
   await expect(pill).toBeVisible()
   expect(TIER1_BADGES).toContain((await pill.innerText()).trim())
 }
@@ -351,7 +351,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await expect(cards).toHaveCount(3)
     await expect(page.locator('[data-provenance="retro_exif"]').getByText('Retroactive / Self-Reported EXIF', { exact: true })).toBeVisible()
     await expect(page.locator('[data-provenance="retro_manual"]').getByText('Retroactive / Self-Reported date', { exact: true })).toBeVisible()
-    await expect(page.locator('[data-provenance^="retro"]').getByText(/Verified SHA-256/)).toHaveCount(0)
+    await expect(page.locator('[data-provenance^="retro"]').getByText(/RFC 3161 token/)).toHaveCount(0)
     await expectImagesLoaded(page, '[data-testid="fixture-card"] img')
 
     const rows = (await adminDb.from('evidence_items').select('provenance, exif_datetime_original, exif_offset, flags').eq('workspace_id', propertyId).like('provenance', 'retro%').order('provenance')).data!
@@ -475,8 +475,8 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     shareUrl = await linkInput.inputValue()
     await page.getByRole('button', { name: 'Copy link' }).click()
     await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
-    await page.getByRole('button', { name: 'Log notice sent' }).click()
-    await expect(page.getByTestId('share-status-label')).toHaveText('Notice sent & logged. Awaiting landlord (UTC)')
+    await page.getByRole('button', { name: 'I shared this link' }).click()
+    await expect(page.getByTestId('share-status-label')).toHaveText('Link shared by tenant (self-logged, UTC). No access recorded yet')
 
     // Time travel for the 7-day window: backdate the logged notice (service_role, local stack only).
     const link = (await adminDb.from('share_links').select('id').eq('workspace_id', propertyId).single()).data!
@@ -502,9 +502,9 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await expect(landlord.page.getByRole('link', { name: 'Sign In' })).toBeVisible()
     await expectNoHorizontalOverflow(landlord.page, 'landlord view')
 
-    await landlord.page.getByRole('button', { name: 'Acknowledge receipt' }).click()
+    await landlord.page.getByRole('button', { name: 'Acknowledge viewing this packet' }).click()
     await expect(landlord.page.getByTestId('ack-done')).toBeVisible()
-    await expect(landlord.page.getByTestId('share-status-label')).toHaveText('Acknowledged by landlord (UTC)')
+    await expect(landlord.page.getByTestId('share-status-label')).toHaveText('Receipt acknowledged through the link (identity not verified) (UTC)')
 
     // The landlord cannot open the property itself.
     await landlord.page.goto(`/property/${propertyId}/baseline`)
@@ -514,7 +514,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
 
     // The tenant sees the acknowledgement, and the log holds exactly what happened.
     await page.reload()
-    await expect(page.getByTestId('share-status-label')).toHaveText('Acknowledged by landlord (UTC)')
+    await expect(page.getByTestId('share-status-label')).toHaveText('Receipt acknowledged through the link (identity not verified) (UTC)')
     const kinds = (await adminDb.from('share_events').select('kind').eq('share_link_id', link.id).order('at_utc')).data!.map((e) => e.kind)
     expect(kinds).toEqual(['created', 'notice_sent', 'opened', 'acknowledged'])
   })

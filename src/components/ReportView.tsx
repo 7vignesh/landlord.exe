@@ -123,7 +123,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-claims" className="mt-8">
-        <h3 id="r-claims" className="eyebrow">3 · Line-by-line verdicts</h3>
+        <h3 id="r-claims" className="eyebrow">3 · Line-by-line assessments</h3>
         <ol className="mt-3 grid grid-cols-1 gap-4">
           {result.claims.map((r, i) => {
             const claim = ws.claims.find((c) => c.id === r.claimId)

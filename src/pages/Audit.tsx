@@ -80,7 +80,7 @@ export default function Audit() {
         <div className="min-w-0">
           <p className="figure text-xs text-zinc-400">Step 04</p>
           <h2 className="text-base font-semibold text-snow">Polite settlement packet</h2>
-          <p className="mt-0.5 text-sm text-zinc-300">Photos, proof IDs, line-by-line verdicts and the final refund in one printable A4 report.</p>
+          <p className="mt-0.5 text-sm text-zinc-300">Photos, proof IDs, line-by-line assessments and the final refund in one printable A4 report.</p>
         </div>
         <Link to="../report" className={cn(buttonVariants({ size: 'lg' }), 'h-11 bg-snow text-obsidian hover:bg-white')} data-testid="open-report">
           <FileText aria-hidden /> Open settlement report <ArrowRight aria-hidden />

@@ -1,0 +1,56 @@
+# Evidence bucket: inspection and retention (2026-12-09)
+
+Inspected read-only with `aws s3api get-*` and `aws amplifygen3 ... get/list`. Nothing was changed.
+Bucket: `cleardeposit-evidence-<account>-us-east-1` (Amplify integration `cleardeposit_evidence`, connected to `production` only).
+
+## Findings
+
+| Area | Finding | Status |
+|---|---|---|
+| Lifecycle | Rule `expire-evidence-after-30-days`: `Expiration: 30 days`, prefix `""` (the whole bucket) | **Defect.** Would delete committed evidence. The bucket holds no objects yet, so nothing has been lost |
+| CORS | Allowed origins are `http://localhost:5173` and `https://*.amplifyapp.com`. Production is served from `https://handoverproof.amplify.app` (`amplify.app`, not `amplifyapp.com`) | **Defect.** Browser PUT uploads and fetches from production are blocked by CORS. Never exercised, because the production flow was not tested end to end |
+| Default encryption | SSE-S3 (AES256), SSE-C blocked | OK |
+| Public access block | All four settings on | OK |
+| Bucket policy | Single statement denying non-TLS access | OK |
+| Ownership | `BucketOwnerEnforced` | OK |
+| Versioning | Never enabled | Fine; no noncurrent-version rule needed |
+| Objects | 0 | |
+| Database backups | `production` branch: backup retention 1 day, 1 BCU max | Take a manual dump or accept the 1-day window before applying migrations (see V2.1) |
+| Preview environment | Exists, has no backend branch | No preview database: destructive and migration tests run locally only |
+| Credentials used | Current CLI session is the account root user | Recommend an IAM user or role for routine work |
+
+## Target configuration (prepared, not applied)
+
+- `ops/s3/lifecycle.json`: no expiration anywhere; abort incomplete multipart uploads after 1 day. A `tmp/` expiry is reserved for the day an upload staging prefix exists. None exists today.
+- `ops/s3/cors.json`: localhost dev, the production origin, and per-deployment URLs (`https://<id>--handoverproof.amplify.app`). No broad `*.amplify.app` wildcard (it would match other customers' apps).
+
+Retention classes:
+
+| Class | Location | Rule |
+|---|---|---|
+| Committed evidence (photos, documents) | `<workspaceId>/<uuid>` | Never expires automatically. Deleted only by the tenant (item delete or purge) |
+| Incomplete multipart uploads | whole bucket | Abort after 1 day |
+| Temporary uploads | none exist | none |
+| Demo artifacts | none in S3 (demo is static and in-browser) | none |
+| Exported bundles | browser only | not applicable |
+
+## Commands to apply (REQUIRES SEPARATE APPROVAL; they modify production)
+
+```powershell
+$b = "cleardeposit-evidence-<account>-us-east-1"
+# 1. Save the current configuration (read-only)
+aws s3api get-bucket-lifecycle-configuration --bucket $b > ops/s3/previous-lifecycle.json
+aws s3api get-bucket-cors --bucket $b > ops/s3/previous-cors.json
+# 2. Replace
+aws s3api put-bucket-lifecycle-configuration --bucket $b --lifecycle-configuration file://ops/s3/lifecycle.json
+aws s3api put-bucket-cors --bucket $b --cors-configuration file://ops/s3/cors.json
+# 3. Verify (read-only; exits 1 on any problem)
+node scripts/check-bucket-posture.mjs $b us-east-1
+```
+
+Note: the Amplify S3 integration may reapply its own CORS or lifecycle on reconnect or redeploy. Re-run `scripts/check-bucket-posture.mjs` after every deployment and after any `integration connect`.
+
+## Ongoing
+
+- `node scripts/check-bucket-posture.mjs <bucket>` is read-only and belongs in the production smoke list.
+- Monthly: HEAD the oldest evidence object to confirm it still exists.

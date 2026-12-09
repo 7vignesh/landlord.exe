@@ -174,10 +174,16 @@ export const demoRepository: WorkspaceRepository = {
 
   async createShareLink() {
     const token = state.workspace.share.token
+    // A revoked link is replaced by a fresh history, like a new link row in the backend.
+    if (state.shareEvents.some((e) => e.kind === 'revoked')) state.shareEvents = []
     if (!state.shareEvents.some((e) => e.kind === 'created')) {
       state.shareEvents.push({ kind: 'created', atUtc: new Date().toISOString() })
     }
     return { token }
+  },
+
+  async revokeShareLink() {
+    if (!state.shareEvents.some((e) => e.kind === 'revoked')) state.shareEvents.push({ kind: 'revoked', atUtc: new Date().toISOString() })
   },
 
   async markNoticeSent() {

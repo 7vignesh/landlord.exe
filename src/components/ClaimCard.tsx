@@ -15,7 +15,7 @@ const OUTCOME_RULE: Record<ClaimResult['outcome'], string> = {
   disputed_unitemized: 'border-l-amber-400',
 }
 
-/** One deduction as an audit row: the claim, claimed vs approved figures, the verdict, the reasoning and the evidence. */
+/** One deduction as an audit row: the claim, claimed vs approved figures, the assessment, the reasoning and the evidence. */
 export function ClaimCard({
   claim,
   result,

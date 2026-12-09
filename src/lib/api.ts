@@ -20,6 +20,15 @@ async function accessToken(): Promise<string> {
   return token
 }
 
+/** The access token if there is a session, otherwise undefined. Never throws. */
+export async function tryAccessToken(): Promise<string | undefined> {
+  try {
+    return await accessToken()
+  } catch {
+    return undefined
+  }
+}
+
 async function parse<T>(res: Response): Promise<T> {
   if (res.ok) return (await res.json()) as T
   let code = 'http_error'
