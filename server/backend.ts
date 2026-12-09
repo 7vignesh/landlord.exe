@@ -1,6 +1,6 @@
 import { createClient } from '@aws-amplifygen3/backend-client-js'
-import { defaultProvider } from '@aws-sdk/credential-provider-node'
 import type { ServerConfig } from './config'
+import { awsCredentialProvider } from './credentials'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Backend = ReturnType<typeof createClient<any>>
@@ -20,7 +20,7 @@ export function userBackend(config: ServerConfig, jwt: string): Backend {
  */
 let admin: Backend | undefined
 export function adminBackend(config: ServerConfig): Backend {
-  admin ??= createClient(config.backendUrl, { awsCredentialsProvider: defaultProvider() })
+  admin ??= createClient(config.backendUrl, { awsCredentialsProvider: awsCredentialProvider(config) })
   return admin
 }
 

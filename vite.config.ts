@@ -6,7 +6,16 @@ import { defineConfig } from 'vitest/config'
 // Leave server.port unset: `aws amplifygen3 local run` assigns it and trusts that origin.
 export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), tailwindcss()],
-  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  resolve: {
+    alias: [
+      { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
+      // The SDK's default credential chain reads ~/.aws, which makes the adapter's dependency
+      // tracer glob the build machine's home directory. Server clients get explicit credentials.
+      ...(isSsrBuild
+        ? [{ find: '@aws-sdk/credential-provider-node', replacement: path.resolve(import.meta.dirname, 'server/aws-default-credentials-stub.ts') }]
+        : []),
+    ],
+  },
   define: {
     'import.meta.env.AMPLIFY_BACKEND_URL': JSON.stringify(process.env.AMPLIFY_BACKEND_URL ?? ''),
     'import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY': JSON.stringify(
@@ -23,7 +32,9 @@ export default defineConfig(({ isSsrBuild }) => ({
   // For `npm run build:server` (vite build --ssr server/index.ts): bundle the server's dependencies into one file.
   // Only for that build: tests also run through Vite's SSR pipeline and must keep dependencies external.
   ssr: isSsrBuild ? { noExternal: true, target: 'node' } : undefined,
-  build: isSsrBuild ? { copyPublicDir: false } : undefined,
+  // One self-contained server file: the adapter's dependency tracer follows imports, and a
+  // single file avoids a cyclic graph between the entry and its dynamic-import chunks.
+  build: isSsrBuild ? { copyPublicDir: false, rollupOptions: { output: { inlineDynamicImports: true } } } : undefined,
   test: {
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],

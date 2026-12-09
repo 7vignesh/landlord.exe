@@ -52,3 +52,8 @@ dist-server/
 test-results/
 playwright-report/
 tests/e2e/.auth/
+
+# Adapter build scratch
+.amplify/
+.adapter-scratch/
+.adapter-home/

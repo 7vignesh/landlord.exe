@@ -1,2 +1,8 @@
+* text=auto eol=lf
 public/demo/*.svg -text
 src/lib/demo/assets.generated.ts text eol=lf
+*.jpg binary
+*.png binary
+*.zip binary
+*.tsr binary
+*.der binary

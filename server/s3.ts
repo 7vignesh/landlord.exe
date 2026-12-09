@@ -12,6 +12,7 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { ServerConfig } from './config'
+import { awsCredentialProvider } from './credentials'
 
 /** Evidence storage on S3 (MinIO locally). Every object is SSE-S3 encrypted and reached only through presigned URLs. */
 export class EvidenceBucket {
@@ -26,7 +27,7 @@ export class EvidenceBucket {
       region: config.region,
       endpoint: config.s3Endpoint,
       forcePathStyle: Boolean(config.s3Endpoint),
-      credentials: config.s3Credentials,
+      credentials: awsCredentialProvider(config),
       // Presigned browser uploads must not depend on SDK-added CRC checksums; the SHA-256 below is explicit.
       requestChecksumCalculation: 'WHEN_REQUIRED',
       responseChecksumValidation: 'WHEN_REQUIRED',

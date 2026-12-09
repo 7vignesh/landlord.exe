@@ -14,5 +14,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["server", "tests/e2e", "playwright.config.ts"]
+  "include": ["server/vendor-types.d.ts", "server", "tests/e2e", "playwright.config.ts"]
 }

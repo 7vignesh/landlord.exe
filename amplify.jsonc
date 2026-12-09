@@ -4,14 +4,26 @@
     "production": {},
     "preview": {}
   },
-  // Static SPA (dist) plus the API server (dist-server) through the Node.js adapter:
+  // Static SPA (dist) plus the self-contained API server (dist-server) through the Node.js adapter:
   // requests under /api go to the server, everything else is served from dist.
-  // The adapter runs `npm run build` first, which builds both.
+  // scripts/build-adapter.mjs builds both, packages them in a temp staging directory (tracing off,
+  // because the server bundle has no runtime imports), and copies the artifact to .amplify.
   "deploy": {
     "install": "npm ci",
-    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint dist-server/index.js --route /api --static-dir dist",
+    "build": "node scripts/build-adapter.mjs",
     "output_directory": ".amplify"
   },
+  // Client-side routes: the adapter's manifest serves static assets, so each route the SPA owns
+  // gets an explicit rewrite to index.html (the adapter does not emit spa_fallback itself).
+  "routes": {
+    "/signin": { "to": "/index.html" },
+    "/properties": { "to": "/index.html" },
+    "/share/:token": { "to": "/index.html" },
+    "/property/:id": { "to": "/index.html" },
+    "/property/:id/:section": { "to": "/index.html" }
+  },
+  // Kept for the CLI/host where it is honoured; the explicit rewrites above cover these routes.
+  "spa_fallback": "/index.html",
   "backend": {
     "auth": {
       "appName": "ClearDeposit",
