@@ -32,10 +32,17 @@ describe('verify page (public, local-only)', () => {
     renderApp('/verify')
     await userEvent.click(await screen.findByRole('button', { name: 'genuine sample' }))
     const result = await screen.findByTestId('verify-result', undefined, { timeout: 15_000 })
-    expect(within(result).getByTestId('axis-integrity-status').textContent).toBe('Demonstration only — not independently timestamped')
+    expect(within(result).getByTestId('verify-overall-status').textContent).toBe('Demonstration only — not independently timestamped')
+    expect(within(result).getByTestId('axis-integrity-status').textContent).toBe('Files match the supplied fingerprints')
     expect(within(result).getByTestId('axis-repro-status').textContent).toBe('Figures reproduced')
     expect(within(result).getByTestId('axis-time-status').textContent).toBe('Demonstration timestamps only')
     expect(result.textContent).toContain('This is a demonstration bundle')
+    // Demonstration token times are never presented as times by which a file existed.
+    for (const el of [...within(result).getAllByTestId('verify-item'), within(result).getByTestId('axis-integrity'), within(result).getByTestId('axis-time')]) {
+      expect(el.textContent).not.toMatch(/existed by/i)
+      expect(el.textContent).not.toContain('RFC 3161 timestamped')
+    }
+    expect(within(result).getAllByTestId('verify-item-time')[0].textContent).toMatch(/demonstration token time .*\(simulated\)/)
     expect(within(result).getByTestId('verify-limitations').textContent).toMatch(/revocation was not checked/i)
     // The only request was for the sample itself: verification made none.
     expect(calls).toEqual(['/samples/unit-4b-sample-bundle.zip'])

@@ -37,6 +37,17 @@ export function labelFor(provenance: Provenance): string {
   return PROVENANCE_LABELS[provenance]
 }
 
+/**
+ * Display-only wording for a live capture whose RFC 3161 token is in front of a reader but is not independent,
+ * verified evidence. The stored label, PROVENANCE_LABELS.live_tsa, is unchanged and still written into bundles;
+ * these are shown instead of it so a simulated or unverified token never reads as "timestamped".
+ */
+export const LIVE_TSA_DISPLAY_LABELS = {
+  demonstration: 'Live Capture (demonstration token, simulated time)',
+  unverified: 'Live Capture (timestamp token not verified)',
+  invalid: 'Live Capture (timestamp token invalid)',
+} as const
+
 /** What each label does and does not prove. Shown next to the label in the UI and reports. */
 export const PROVENANCE_EXPLANATIONS: Readonly<Record<Provenance, string>> = {
   live_tsa:

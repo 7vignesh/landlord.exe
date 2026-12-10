@@ -59,18 +59,19 @@ export function ClaimCard({
           <p className="mt-2 text-sm text-ink-2">{explain(result, formatMoney)}</p>
         </div>
 
+        {/* Figures never truncate, and sit on one baseline even when a label wraps to two lines. */}
         <dl className="grid grid-cols-3 overflow-hidden rounded-lg border border-hairline bg-paper text-right md:w-[22rem]">
-          <div className="min-w-0 px-2.5 py-2">
+          <div className="flex min-w-0 flex-col px-2 py-2 sm:px-2.5">
             <dt className="text-[10.5px] font-semibold tracking-[0.04em] text-ink-3 uppercase">Claimed</dt>
-            <dd className="figure mt-0.5 truncate text-sm font-medium text-ink" aria-label="Amount claimed">{formatMoney(result.claimedCents)}</dd>
+            <dd className="figure mt-auto pt-0.5 text-[clamp(12px,3.6vw,14px)] font-medium whitespace-nowrap sm:text-sm text-ink" aria-label="Amount claimed">{formatMoney(result.claimedCents)}</dd>
           </div>
-          <div className="min-w-0 border-l border-hairline px-2.5 py-2">
+          <div className="flex min-w-0 flex-col border-l border-hairline px-2 py-2 sm:px-2.5">
             <dt className="text-[10.5px] font-semibold tracking-[0.04em] text-ink-3 uppercase">Supported</dt>
-            <dd className="figure mt-0.5 truncate text-sm font-medium text-ink">{formatMoney(result.supportedCents)}</dd>
+            <dd className="figure mt-auto pt-0.5 text-[clamp(12px,3.6vw,14px)] font-medium whitespace-nowrap sm:text-sm text-ink">{formatMoney(result.supportedCents)}</dd>
           </div>
-          <div className="min-w-0 border-l border-hairline px-2.5 py-2">
+          <div className="flex min-w-0 flex-col border-l border-hairline px-2 py-2 sm:px-2.5">
             <dt className="text-[10.5px] font-semibold tracking-[0.04em] text-ink-3 uppercase">{third.label}</dt>
-            <dd className={cn('figure mt-0.5 truncate text-sm font-medium', third.tone)}>{formatMoney(third.value)}</dd>
+            <dd className={cn('figure mt-auto pt-0.5 text-[clamp(12px,3.6vw,14px)] font-medium whitespace-nowrap sm:text-sm', third.tone)}>{formatMoney(third.value)}</dd>
           </div>
         </dl>
       </div>

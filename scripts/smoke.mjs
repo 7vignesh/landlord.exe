@@ -67,7 +67,7 @@ async function run(name, viewport, steps, options = {}) {
 async function tour(page, shot) {
   await page.goto(base)
   await page.getByRole('heading', { level: 1 }).waitFor()
-  await page.getByText('Keep the evidence. Question the deductions. Know where your money went.').waitFor()
+  await page.getByText('Protect your rental deposit. Keep the evidence, question the deductions and know where your money went.').waitFor()
   await shot('01-landing')
 
   // 1-click demo, no login wall
@@ -199,10 +199,10 @@ async function tour(page, shot) {
   // Verify page: both samples, checked locally
   await page.goto(`${base}/verify`)
   await page.getByRole('button', { name: 'genuine sample' }).click()
-  if ((await page.getByTestId('axis-integrity-status').innerText()) !== 'Demonstration only — not independently timestamped') throw new Error('genuine sample did not verify as a demonstration bundle')
+  if ((await page.getByTestId('verify-overall-status').innerText()) !== 'Demonstration only — not independently timestamped') throw new Error('genuine sample did not verify as a demonstration bundle')
   await shot('14-verify-genuine')
   await page.getByRole('button', { name: 'tampered sample' }).click()
-  await page.getByText('Changed or damaged').waitFor()
+  await page.getByTestId('axis-integrity-status').filter({ hasText: 'Changed or damaged' }).waitFor()
   await shot('15-verify-tampered')
 
   // Leaving the demo discards edits

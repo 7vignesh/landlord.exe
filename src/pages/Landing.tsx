@@ -3,7 +3,6 @@ import { ArrowRight, Camera, FileCheck2, History, Play, Scale } from 'lucide-rea
 import { Wordmark } from '@/components/BrandMark'
 import { PrivacyBanner } from '@/components/PrivacyBanner'
 import { Receipt, ReceiptLine } from '@/components/Receipt'
-import { refundText } from '@/lib/receipt'
 import { SiteHeader } from '@/components/SiteHeader'
 import { ToneBadge } from '@/components/badges'
 import { buttonVariants } from '@/components/ui/button'
@@ -76,8 +75,18 @@ function DemoReceipt() {
           <ReceiptLine label="Not supported by the evidence" value={formatMoney(t.contestedCents)} tone="text-ink-2" />
         </dl>
         <div className="receipt-rule mx-6 mt-1 py-4">
-          <p className="text-sm font-semibold text-ink">Estimated refund {t.pendingCents > 0 ? 'range' : ''}</p>
-          <p className="figure mt-1 text-[1.65rem] leading-tight font-medium tracking-[-0.03em] text-ink sm:text-3xl" data-testid="hero-refund">{refundText(t)}</p>
+          {/* The answer the visitor came for, so it gets the strongest weight on the slip. */}
+          <div className="rounded-xl border border-lime-ink/25 bg-lime-wash px-4 py-3">
+            <p className="text-sm font-semibold text-ink">Estimated refund {t.pendingCents > 0 ? 'range' : ''}</p>
+            <p className="figure mt-1 text-[1.7rem] leading-tight font-semibold tracking-[-0.03em] text-ink sm:text-[2rem]" data-testid="hero-refund">
+              {/* Engine figures only, split so a narrow screen breaks before the second figure, never inside one. */}
+              {t.pendingCents > 0 ? (
+                <><span className="whitespace-nowrap">{formatMoney(t.refundIfPendingAllowedCents)}</span> <span className="whitespace-nowrap"><span className="text-ink-3">{'\u2013'}</span> {formatMoney(t.refundIfOnlyDocumentedCents)}</span></>
+              ) : (
+                <span className="whitespace-nowrap">{formatMoney(t.refundIfOnlyDocumentedCents)}</span>
+              )}
+            </p>
+          </div>
         </div>
         <p className="mx-6 border-t border-hairline pt-3 pb-5 text-xs text-ink-3">
           Illustrative scenario from the Unit 4B demo, worked out by the same fixed rules as your own rental. An estimate from sample evidence, not a guaranteed refund and not legal advice.
@@ -102,7 +111,7 @@ export default function Landing() {
               <h1 className="mt-5 text-[2.6rem] leading-[0.98] font-bold tracking-[-0.045em] text-balance sm:text-6xl lg:text-[4.6rem]">
                 Your landlord&apos;s maths <span className="whitespace-nowrap">isn&apos;t mathing.</span>
               </h1>
-              <p className="mt-6 max-w-lg text-lg text-ink-2 sm:text-xl">Keep the evidence. Question the deductions. Know where your money went.</p>
+              <p className="mt-6 max-w-lg text-lg text-ink-2 sm:text-xl">Protect your rental deposit. Keep the evidence, question the deductions and know where your money went.</p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link
                   to={`/property/${DEMO_WORKSPACE_ID}/baseline`}

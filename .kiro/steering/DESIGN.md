@@ -40,7 +40,7 @@ The landing page may be expressive. The signed-in workspace is calm. Landlord re
 - Refine existing components (`src/components/ui/*`, `Receipt`, `ReceiptLine`, `SummaryBar`, `PhotoStage`); do not add a second component library.
 - `.receipt` + `.receipt-rule`: the receipt slip with a perforated bottom edge (mask) and dashed rules. Print removes the mask.
 - Money is presentation only: components read `AssessmentTotals` from the engine and format with `formatMoney`/`refundText`; they never add, subtract or round.
-- Photo labels ("Move-in", "Move-out", ghost opacity) go in the `PhotoStage` header or above the image, never on top of the photo, so they cannot cover the photo's own content.
+- Photo labels ("Move-in", "Move-out", ghost opacity) go in the `PhotoStage` header above the image, and the mode buttons below it. Nothing but alignment guides is drawn on a photo.
 - Errors from an action appear where the action happened (`ActionError` inside the dialog, with a retry), not only as a page banner. `mutate()` returns `{ ok: false, error }`.
 - Timestamp copy: only promise an independent (RFC 3161) timestamp when `useTimestampingAvailable()` is true. The demo is always false.
 - Capture actions are named "Take a new photo", "Import older photos", "Add supporting documents". The provenance classes and labels underneath are unchanged.
@@ -57,7 +57,8 @@ The landing page may be expressive. The signed-in workspace is calm. Landlord re
 ## Copy contracts (do not change without updating tests)
 
 - Provenance labels come from `src/lib/provenance.ts`; assessment labels from `src/lib/audit/v2/describe.ts`; the landlord status from `src/lib/share.ts`; brand strings from `src/lib/brand.ts`. Do not retype them.
-- Exact strings that tests assert include: `No acknowledgement recorded. Link shared by tenant (self-logged, UTC)`, `SHA-256 + RFC 3161 token`, `SHA-256 + TSA (simulated)`, `SHA-256 + hash chain`, `Retroactive / Self-Reported EXIF`, `Try the live demo`, `Your landlord's maths isn't mathing.`, `Take a new photo`, `Import older photos`, `Save photo`, `No rentals yet`, `Demonstration only — not independently timestamped`, `Intact, but not anchored`, `Changed or damaged`, `Figures reproduced`.
+- Exact strings that tests assert include: `No acknowledgement recorded. Link shared by tenant (self-logged, UTC)`, `SHA-256 + RFC 3161 token`, `SHA-256 + TSA (simulated)`, `SHA-256 + hash chain`, `Retroactive / Self-Reported EXIF`, `Try the live demo`, `Your landlord's maths isn't mathing.`, `Take a new photo`, `Import older photos`, `Save photo`, `No rentals yet`, `Demonstration only — not independently timestamped` and `Intact, but not anchored` (overall status, `verify-overall-status`), `Files match the supplied fingerprints` / `Changed or damaged` (file integrity), `Figures reproduced`.
+- Demonstration timestamps are worded as "demonstration token time … (simulated)" via `src/lib/verify/present.ts`. Only a verified production token may say "existed by". The demo report and `verify.txt` say demo evidence is synthetic and browser-local.
 - Keep `data-testid` attributes stable; `scripts/smoke.mjs`, `scripts/prod-e2e.ts`, `tests/e2e/*` and `src/test/*` depend on them.
 - "Error 404: Supporting invoice not found." only where an invoice is really missing. Never call a deduction fraud. Reports say the figures are arithmetic, not legal advice.
 

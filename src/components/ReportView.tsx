@@ -6,11 +6,35 @@ import { MISSING_TEXT, describeAssumption, describeStep, explain, type Assessmen
 import { buildSettlementProposal } from '@/lib/audit/v2/messages'
 import { APP_NAME } from '@/lib/brand'
 import { pairFor } from '@/lib/evidencePairs'
+import { RETRO_FLAG_TEXT, type RetroFlag } from '@/lib/exif'
 import { formatDate, formatMoney, formatUtc } from '@/lib/format'
-import { proofId } from '@/lib/proof'
+import { proofId, proofSummary } from '@/lib/proof'
 import { PROVENANCE_LABELS, isRetroactive, isServerValidated } from '@/lib/provenance'
 import type { EvidenceView, WorkspaceView } from '@/lib/repo'
 import { cn } from '@/lib/utils'
+
+/** Print only: the proof details for a photo pair in one table, so a pair and its provenance fit together on a page. */
+function PrintProofTable({ rows }: { rows: { label: string; item?: EvidenceView }[] }) {
+  const present = rows.filter((r): r is { label: string; item: EvidenceView } => Boolean(r.item))
+  if (present.length === 0) return null
+  return (
+    <table className="mt-2 hidden w-full border-collapse text-[10px] leading-snug print:table">
+      <tbody>
+        {present.map(({ label, item }) => (
+          <tr key={item.id} className="border-t border-hairline align-top">
+            <th scope="row" className="w-[4.5rem] py-1 pr-2 text-left font-semibold text-ink">{label}</th>
+            <td className="py-1">
+              <p className="flex flex-wrap items-center gap-x-2"><span className="figure font-medium text-ink">{proofId(item)}</span> <span className="text-ink-2">reported {formatUtc(item.capturedAtUtc)}</span> <ProvenanceBadge item={item} className="text-[10px]" /></p>
+              <p className="figure mt-0.5 break-all text-ink-2">SHA-256 {item.sha256}</p>
+              <p className="figure text-ink-2">{proofSummary(item)}</p>
+              {item.flags.map((f) => <p key={f} className="text-amber-900">{RETRO_FLAG_TEXT[f as RetroFlag] ?? f}</p>)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 function PhotoProof({ item, label }: { item?: EvidenceView; label: string }) {
   if (!item) {
@@ -31,7 +55,8 @@ function PhotoProof({ item, label }: { item?: EvidenceView; label: string }) {
           <div className="grid aspect-[4/3] w-full place-items-center bg-muted text-xs text-ink-3">Photo not on this device</div>
         )}
       </div>
-      <figcaption className="grid gap-2 border-t border-hairline bg-paper p-2.5">
+      {/* On paper the same details are printed in one compact table under the pair (PrintProofTable). */}
+      <figcaption className="grid gap-2 border-t border-hairline bg-paper p-2.5 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="figure text-[11px] font-medium text-ink">{proofId(item)}</span>
           <span className="figure text-[11px] text-ink-3">Reported {formatUtc(item.capturedAtUtc)}</span>
@@ -109,7 +134,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </header>
 
       <section aria-labelledby="r-summary" className="print-avoid-break mt-8">
-        <h3 id="r-summary" className="eyebrow">1 · Summary</h3>
+        <h3 id="r-summary" className="eyebrow print-keep-with-next">1 · Summary</h3>
         <table className="mt-2 w-full">
           <tbody className="divide-y divide-hairline">
             <Row label="Security deposit held" value={formatMoney(t.depositCents)} testId="r-deposit" />
@@ -135,32 +160,41 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-evidence" className="print-avoid-break mt-8">
-        <h3 id="r-evidence" className="eyebrow">2 · What the evidence does and does not show</h3>
+        <h3 id="r-evidence" className="eyebrow print-keep-with-next">2 · What the evidence does and does not show</h3>
         <ul className="mt-2 grid gap-1.5 text-sm leading-relaxed text-ink-2">
-          <li>Every file has a SHA-256 fingerprint, computed on the tenant's device and checked again by the server against the stored file. Any change to the file changes the fingerprint.</li>
+          {ws.isDemo ? (
+            <li data-testid="r-demo-processing">This is a demonstration with synthetic sample images and sample data. The images were generated for the demo, not photographed. Their SHA-256 fingerprints were computed in this browser; nothing was uploaded, stored on a server or sent to a time authority. Any change to a file changes its fingerprint.</li>
+          ) : (
+            <li>Every file has a SHA-256 fingerprint, computed on the tenant's device and checked again by the server against the stored file. Any change to the file changes the fingerprint.</li>
+          )}
           <li>
-            {tier1.length} {tier1.length === 1 ? 'item was' : 'items were'} captured live in the app. {tier2.length} {tier2.length === 1 ? 'was' : 'were'} imported afterwards and {tier2.length === 1 ? 'is' : 'are'} labelled “{PROVENANCE_LABELS.retro_exif}”: {tier2.length === 1 ? 'its date comes' : 'their dates come'} from the file's metadata or from the tenant.
+            {tier1.length} {tier1.length === 1 ? 'item was' : 'items were'} {ws.isDemo ? 'labelled as live captures, to show how that kind is presented' : 'captured live in the app'}. {tier2.length} {tier2.length === 1 ? 'was' : 'were'} imported afterwards and {tier2.length === 1 ? 'is' : 'are'} labelled “{PROVENANCE_LABELS.retro_exif}”: {tier2.length === 1 ? 'its date comes' : 'their dates come'} from the file's metadata or from the tenant.
           </li>
           <li>
             {stamped.length > 0
               ? `${stamped.length} ${stamped.length === 1 ? 'item has' : 'items have'} an RFC 3161 timestamp that the server checked against a configured time-stamping root, and against the file itself, when it was saved. Anyone can check it again with the bundle.`
               : 'No item in this report has an independent RFC 3161 timestamp that can be checked, so the dates shown are reported dates.'}{' '}
             {recordedOnly.length > 0 && `${recordedOnly.length} ${recordedOnly.length === 1 ? 'item has' : 'items have'} an RFC 3161 token that was recorded before this server checked tokens, so it has not been validated here; it can still be checked independently in the exported bundle. `}
-            A timestamp shows the exact file existed by that time. It does not show when or where a photo was taken, or who took it.
+            {ws.isDemo
+              ? 'The timestamp tokens on the sample items are simulated. Their times are demonstration times: they do not show that any file existed at those times. Even a real timestamp only shows that a file existed by a time; it does not show when or where a photo was taken, or who took it.'
+              : 'A timestamp shows the exact file existed by that time. It does not show when or where a photo was taken, or who took it.'}
           </li>
           <li>The evidence bundle exported with this report can be checked without {APP_NAME}; see its verify.txt.</li>
         </ul>
       </section>
 
       <section aria-labelledby="r-claims" className="mt-8">
-        <h3 id="r-claims" className="eyebrow">3 · Line-by-line assessments</h3>
-        <ol className="mt-3 grid grid-cols-1 gap-4">
+        <h3 id="r-claims" className="eyebrow print-keep-with-next">3 · Line-by-line assessments</h3>
+        <ol className="mt-3 grid grid-cols-1 gap-4 print:block print:space-y-3">
           {result.claims.map((r, i) => {
             const claim = ws.claims.find((c) => c.id === r.claimId)
             const { before, after } = claim ? pairFor(claim, r, ws.evidence) : {}
             const required = r.missing.filter((m) => m.required)
             return (
-              <li key={r.claimId} className="print-avoid-break rounded-lg border border-hairline p-3.5 sm:p-4" data-testid="report-claim">
+              <li key={r.claimId} className={cn('rounded-lg border border-hairline p-3.5 sm:p-4 print:p-3', !(before || after) && 'print-avoid-break')} data-testid="report-claim">
+                {/* In print, a claim with photos may break between its text and its photo pair, never inside either. */}
+                {/* keep-with-next only when photos follow: on a claim's last block it would chain claims into one unbreakable run. */}
+                <div className={cn('print-avoid-break', (before || after) && 'print-keep-with-next')}>
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
                   <div className="min-w-0">
                     <p className="figure text-[11px] text-ink-3">{String(i + 1).padStart(2, '0')} · {CATEGORY_LABELS[r.category]}</p>
@@ -185,10 +219,14 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
                     <li key={s.code + k} className="figure text-[11.5px] text-ink-3">{describeStep(s, formatMoney)}</li>
                   ))}
                 </ol>
+                </div>
                 {(before || after) && (
-                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <PhotoProof item={before} label="Move-in" />
-                    <PhotoProof item={after} label="Move-out" />
+                  <div className="print-avoid-break mt-3 print:mt-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:mx-auto print:w-[46%] print:gap-2">
+                      <PhotoProof item={before} label="Move-in" />
+                      <PhotoProof item={after} label="Move-out" />
+                    </div>
+                    <PrintProofTable rows={[{ label: 'Move-in', item: before }, { label: 'Move-out', item: after }]} />
                   </div>
                 )}
               </li>
@@ -198,7 +236,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-final" className="print-avoid-break mt-8">
-        <h3 id="r-final" className="eyebrow">4 · Refund calculation</h3>
+        <h3 id="r-final" className="eyebrow print-keep-with-next">4 · Refund calculation</h3>
         <table className="mt-2 w-full">
           <tbody className="divide-y divide-hairline">
             <Row label="Security deposit" value={formatMoney(t.depositCents)} />
@@ -216,7 +254,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-assumptions" className="print-avoid-break mt-8">
-        <h3 id="r-assumptions" className="eyebrow">5 · Assumptions</h3>
+        <h3 id="r-assumptions" className="eyebrow print-keep-with-next">5 · Assumptions</h3>
         <ul className="mt-2 grid gap-1 text-sm text-ink-2">
           {[...assumptions.values()].map((text) => <li key={text}>{text}</li>)}
           <li>
@@ -230,7 +268,7 @@ export function ReportView({ ws, result, generatedAtUtc }: { ws: WorkspaceView; 
       </section>
 
       <section aria-labelledby="r-message" className="print-avoid-break mt-8">
-        <h3 id="r-message" className="eyebrow">6 · Proposed message to the landlord</h3>
+        <h3 id="r-message" className="eyebrow print-keep-with-next">6 · Proposed message to the landlord</h3>
         <pre className="mt-2 rounded-lg border border-hairline bg-paper p-4 font-sans text-[13px] leading-relaxed whitespace-pre-wrap text-ink-2" data-testid="report-message">{proposal.body}</pre>
       </section>
 

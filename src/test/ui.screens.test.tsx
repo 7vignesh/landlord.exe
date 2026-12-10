@@ -200,6 +200,11 @@ describe('report', () => {
     expect(report.textContent).toContain('not legal advice')
     expect(report.textContent).toContain('Retroactive / Self-Reported EXIF')
     expect(report.textContent).toContain('does not show when or where a photo was taken')
+    // The demo report says its evidence is synthetic and browser-local, and never claims server or time-authority processing.
+    expect(within(report).getByTestId('r-demo-processing').textContent).toMatch(/computed in this browser; nothing was uploaded, stored on a server or sent to a time authority/)
+    expect(report.textContent).not.toContain('checked again by the server')
+    expect(report.textContent).not.toContain('captured live in the app')
+    expect(report.textContent).not.toMatch(/existed by \d/)
     expect(report.textContent).toContain('assessment-2.0.0')
     expect(report.textContent).not.toMatch(/verdict/i)
     expect(within(report).getByTestId('report-message').textContent).toContain('If matching invoices arrive for every charge above')

@@ -302,6 +302,12 @@
     -webkit-overflow-scrolling: touch;
   }
   .scroll-strip::-webkit-scrollbar { display: none; }
+  /* Edge fades while more tabs are hidden on that side (set by useScrollEdges), so the strip reads as scrollable. */
+  .scroll-strip { scroll-snap-type: x proximity; scroll-padding-inline: 16px; }
+  .scroll-strip > * { scroll-snap-align: start; }
+  .scroll-strip[data-more-end] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  .scroll-strip[data-more-start] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+  .scroll-strip[data-more-start][data-more-end] { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -316,4 +322,8 @@
   html, body { background: #fff !important; }
   .receipt { -webkit-mask: none; mask: none; box-shadow: none; border-bottom: 1px solid #DEDBD1; border-radius: 8px; }
   .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  /* Headings and a claim's text stay on the same page as what follows them (no orphaned headings). */
+  .print-keep-with-next { break-after: avoid; page-break-after: avoid; }
+  h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
 }

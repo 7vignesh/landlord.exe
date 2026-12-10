@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { formatUtc } from '@/lib/format'
 import type { EvidenceView } from '@/lib/repo'
@@ -17,6 +18,7 @@ import { cn } from '@/lib/utils'
 
 export default function MoveOut() {
   const { ws, mutate } = useWorkspace()
+  const roomStrip = useScrollEdges<HTMLDivElement>()
   const [roomId, setRoomId] = useState(ws.rooms[0]?.id ?? '')
   const [capturing, setCapturing] = useState<EvidenceView | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -59,7 +61,7 @@ export default function MoveOut() {
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
           <Tabs className="min-w-0" value={roomId} onValueChange={(v) => setRoomId(String(v))}>
-            <TabsList variant="line" className="scroll-strip h-auto w-full justify-start gap-0 overflow-x-auto border-b border-hairline p-0">
+            <TabsList ref={roomStrip} variant="line" aria-label="Rooms" className="scroll-strip h-auto w-full justify-start gap-0 overflow-x-auto border-b border-hairline p-0">
               {ws.rooms.map((r) => (
                 <TabsTrigger key={r.id} value={r.id} className="h-11 min-w-fit flex-none rounded-none px-3.5 text-ink-3 data-active:text-ink group-data-[variant=line]/tabs-list:data-active:after:bg-signal">{r.name}</TabsTrigger>
               ))}
@@ -103,7 +105,8 @@ export default function MoveOut() {
             ))}
           </Tabs>
 
-          <div ref={stage} className="min-w-0 scroll-mt-4 lg:sticky lg:top-4">
+          {/* Offsets clear the sticky site header (h-14 on phones, h-16 from sm). */}
+          <div ref={stage} className="min-w-0 scroll-mt-[calc(4.5rem+env(safe-area-inset-top))] sm:scroll-mt-20 lg:sticky lg:top-20">
             {selected && selectedAfter ? (
               <PairPanel key={selectedAfter.id} before={selected} after={selectedAfter} />
             ) : (
@@ -227,7 +230,10 @@ function PairPanel({ before, after }: { before: EvidenceView; after: EvidenceVie
           <div className="grid gap-1.5">
             <Label htmlFor="pair-note">Condition note</Label>
             <Textarea id="pair-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-            <Button type="button" size="sm" variant="outline" className="w-fit" disabled={busy || note === after.note} onClick={() => void mutate((r) => r.updateEvidence(after.id, { note }))}>Save note</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" className="w-fit" disabled={busy || note === after.note} onClick={() => void mutate((r) => r.updateEvidence(after.id, { note }))}>Save note</Button>
+              {note === after.note && <span className="text-xs text-ink-3" aria-live="polite">No unsaved changes</span>}
+            </div>
           </div>
         </div>
       </div>

@@ -180,7 +180,8 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
       const requests: string[] = []
       page.on('request', (r) => requests.push(r.url()))
       await page.getByTestId('verify-input').setInputFiles(path)
-      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Demonstration only — not independently timestamped')
+      await expect(page.getByTestId('verify-overall-status')).toHaveText('Demonstration only — not independently timestamped')
+      await expect(page.getByTestId('axis-integrity-status')).toHaveText('Files match the supplied fingerprints')
       await expect(page.getByTestId('axis-repro-status')).toHaveText('Figures reproduced')
       await expect(page.getByTestId('axis-time-status')).toHaveText('Demonstration timestamps only')
       // Checking a bundle sends nothing anywhere.
@@ -698,7 +699,9 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     const path = await file.path()
     await page.goto('/verify')
     await page.getByTestId('verify-input').setInputFiles(path)
-    await expect(page.getByTestId('axis-integrity-status')).toHaveText('Intact, but not anchored')
+    await expect(page.getByTestId('verify-overall-status')).toHaveText('Intact, but not anchored')
+    await expect(page.getByTestId('axis-integrity-status')).toHaveText('Files match the supplied fingerprints')
+    await expect(page.getByTestId('axis-time-status')).toHaveText('No independent timestamps')
     await expect(page.getByTestId('axis-repro-status')).toHaveText('Figures reproduced')
     // The private document was not exported.
     await expect(page.getByTestId('verify-item')).toHaveCount(0)

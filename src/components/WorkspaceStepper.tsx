@@ -18,7 +18,8 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
     <nav aria-label="Property sections" className="print:hidden">
       <ol
         className="grid gap-1 rounded-2xl border border-hairline bg-sheet p-1 lg:grid-cols-1! lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
-        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+        // Each tab is at least as wide as its label, so a word like "Deductions" never breaks; spare width is shared.
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(max-content, 1fr))` }}
       >
         {steps.map((step, i) => (
           <li key={step.to} className="min-w-0">
@@ -44,7 +45,7 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
                   >
                     {done[step.to] && !isActive ? <Check className="size-3.5" /> : String(i + 1).padStart(2, '0')}
                   </span>
-                  <span className="max-w-full text-[11px] leading-tight break-words min-[360px]:text-xs lg:hidden">{step.short}</span>
+                  <span className="text-[11px] leading-tight whitespace-nowrap min-[360px]:text-xs lg:hidden">{step.short}</span>
                   <span className="hidden lg:inline">{step.label}</span>
                   {done[step.to] && <span className="sr-only">, done</span>}
                 </>

@@ -9,18 +9,11 @@ import { DEMONSTRATION_ANCHOR, PRODUCTION_ANCHORS, SAMPLE_BUNDLES, VERIFIER_ANCH
 import { DEMO_ROOT_URL } from '@/lib/bundle/verifyText'
 import { KIND_LABELS } from '@/lib/evidenceKinds'
 import { DEFAULT_ZIP_LIMITS } from '@/lib/verify/zip'
-import { verifyBundle, type CheckStatus, type Integrity, type ItemResult, type Reproducibility, type TimeEvidence, type VerificationResult } from '@/lib/verify/verifyBundle'
+import { OVERALL, checkText, integrityAnswer, isDemonstration, itemTierText, itemTimeText, timeAnswer } from '@/lib/verify/present'
+import { verifyBundle, type CheckStatus, type Reproducibility, type TimeEvidence, type VerificationResult } from '@/lib/verify/verifyBundle'
 import { cn } from '@/lib/utils'
 
 type State = { kind: 'idle' } | { kind: 'working'; name: string } | { kind: 'done'; name: string; result: VerificationResult } | { kind: 'error'; message: string }
-
-const INTEGRITY: Record<Integrity, { tone: BadgeTone; title: string; body: string }> = {
-  verified_anchored: { tone: 'emerald', title: 'Intact and anchored', body: 'Every file matches the manifest, and the manifest itself has a valid timestamp, so the files and their list cannot have been swapped together since.' },
-  verified_demonstration: { tone: 'amber', title: 'Demonstration only — not independently timestamped', body: 'The files match the manifest, so the contents are intact. The timestamp comes from a test key that is public, so anyone could have made it. It shows nothing about when this bundle was really made.' },
-  verified_unanchored: { tone: 'amber', title: 'Intact, but not anchored', body: 'Every file matches the manifest, but the manifest has no timestamp that this page can check. Someone could have replaced files and manifest together.' },
-  failed: { tone: 'rose', title: 'Changed or damaged', body: 'Something in the bundle does not match what was recorded when it was made. Details below.' },
-  indeterminate: { tone: 'slate', title: 'Could not be checked', body: 'The bundle uses a format or feature this verifier does not accept. That is not proof of tampering. Details below.' },
-}
 
 const REPRO: Record<Reproducibility, { tone: BadgeTone; title: string; body: string }> = {
   reproduced: { tone: 'emerald', title: 'Figures reproduced', body: 'Re-running the named calculation rules over the included input gave exactly the included result, and that input matches the deposit, dates and evidence in the manifest. This shows the arithmetic is consistent, not that the tenant’s statements are true.' },
@@ -144,44 +137,41 @@ function Axis({ n, area, question, tone, heading, body, testId }: { n: number; a
   )
 }
 
-function timeSummary(items: ItemResult[]): { tone: BadgeTone; heading: string; body: string } {
-  const count = (k: TimeEvidence) => items.filter((i) => i.timeEvidence === k).length
-  const verified = count('rfc3161_verified')
-  const demo = count('rfc3161_demonstration')
-  const invalid = count('rfc3161_invalid')
-  const unverifiable = count('rfc3161_unverifiable')
-  const parts = [
-    verified && `${verified} independently timestamped`,
-    demo && `${demo} with demonstration timestamps`,
-    unverifiable && `${unverifiable} with timestamps that could not be verified`,
-    invalid && `${invalid} with invalid timestamps`,
-    count('hash_chain_only') && `${count('hash_chain_only')} in the tenant's hash chain only`,
-    count('self_reported') && `${count('self_reported')} with self-reported dates`,
-  ].filter(Boolean)
-  const tone: BadgeTone = invalid ? 'rose' : verified ? 'emerald' : unverifiable ? 'amber' : 'slate'
-  const heading = invalid ? 'Some timestamps are invalid' : verified ? `${verified} of ${items.length} items independently timestamped` : demo ? 'Demonstration timestamps only' : 'No independent timestamps'
-  return { tone, heading, body: `${items.length} items: ${parts.join(', ') || 'no time evidence'}. A timestamp shows a file existed by that time, not when or where a photo was taken.` }
-}
-
 function Result({ name, r }: { name: string; r: VerificationResult }) {
-  const integrity = INTEGRITY[r.integrity]
+  const overall = OVERALL[r.integrity]
+  const integrity = integrityAnswer(r)
   const repro = REPRO[r.reproducibility]
-  const time = timeSummary(r.items)
+  const time = timeAnswer(r)
+  const demonstration = isDemonstration(r)
   const problems = r.checks.filter((c) => c.status === 'fail' || c.status === 'indeterminate' || c.status === 'unsupported')
   return (
     <div className="grid grid-cols-1 gap-4" data-testid="verify-result">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="min-w-0 text-lg font-bold tracking-[-0.02em] break-all">{r.bundle?.label ?? name}</h2>
+        <h2 className="min-w-0 text-lg font-bold tracking-[-0.02em] break-words text-balance">{r.bundle?.label ?? name}</h2>
         <p className="figure text-xs text-ink-3">Checked {formatUtc(r.referenceTimeUtc)} on this device</p>
       </div>
-      {r.anchor.kind === 'demonstration' && r.anchor.status === 'pass' && (
-        <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          This is a demonstration bundle. Its timestamps come from a test authority whose key is public, so they show how checking works but are not evidence of any real time.
-        </p>
-      )}
+      <section
+        aria-label="Overall result"
+        className={cn(
+          'rounded-xl border-2 p-4',
+          overall.tone === 'emerald' ? 'border-emerald-300 bg-emerald-50' : overall.tone === 'rose' ? 'border-rose-300 bg-rose-50' : overall.tone === 'amber' ? 'border-amber-300 bg-amber-50' : 'border-strong bg-sheet',
+        )}
+        data-testid="verify-overall"
+      >
+        <p className="eyebrow">Overall</p>
+        <p className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink" data-testid="verify-overall-status">{overall.title}</p>
+        {demonstration && (
+          <p className="mt-1 text-sm text-amber-900" data-testid="verify-demo-warning">
+            This is a demonstration bundle. Its timestamp tokens come from a test authority whose key is public, so anyone could have made them. Their times are simulated: they show how checking works and are not evidence of when any file existed.
+          </p>
+        )}
+        {r.integrity === 'verified_unanchored' && (
+          <p className="mt-1 text-sm text-amber-900">The files match the manifest, but nothing independent anchors the manifest in time. A matching manifest does not prove the files are authentic.</p>
+        )}
+      </section>
       <p className="text-sm text-ink-2" data-testid="verify-axes-plain">Three separate questions, answered separately. A good answer to one says nothing about the others.</p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Axis n={1} area="Integrity" question="Do the files match the supplied fingerprints?" tone={integrity.tone} heading={integrity.title} body={r.anchor.existedByUtc ? `${integrity.body} The manifest existed by ${formatUtc(r.anchor.existedByUtc)}.` : integrity.body} testId="axis-integrity" />
+        <Axis n={1} area="Integrity" question="Do the files match the supplied fingerprints?" tone={integrity.tone} heading={integrity.heading} body={integrity.body} testId="axis-integrity" />
         <Axis n={2} area="Time" question="Is there independently validated timestamp evidence?" {...time} testId="axis-time" />
         <Axis n={3} area="Calculation" question="Can the financial calculation be reproduced?" tone={repro.tone} heading={repro.title} body={repro.body} testId="axis-repro" />
       </div>
@@ -195,7 +185,7 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
               return (
                 <li key={c.id + c.code + i} className="flex gap-2">
                   <Icon className={cn('mt-0.5 size-4 shrink-0', c.status === 'fail' ? 'text-rose-700' : 'text-amber-800')} aria-hidden />
-                  <span className="min-w-0 break-words"><span className="font-semibold">{CHECK_TEXT[c.status]}:</span> {c.message}</span>
+                  <span className="min-w-0 break-words"><span className="font-semibold">{CHECK_TEXT[c.status]}:</span> {checkText(c, r)}</span>
                 </li>
               )
             })}
@@ -211,8 +201,8 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
               <div className="min-w-0">
                 <p className="figure truncate text-xs text-ink-2">{i.path}</p>
                 <p className="mt-0.5 text-xs text-ink-3">
-                  {KIND_LABELS[i.kind]} · {i.tierLabel} · reported {formatUtc(i.reportedDate.value)} ({i.reportedDate.source.replace('_', ' ')})
-                  {i.existedByUtc && <> · existed by {formatUtc(i.existedByUtc)}</>}
+                  {KIND_LABELS[i.kind]} · <span data-testid="verify-item-tier">{itemTierText(i)}</span> · reported {formatUtc(i.reportedDate.value)} ({i.reportedDate.source.replace('_', ' ')})
+                  {itemTimeText(i) && <> · <span data-testid="verify-item-time">{itemTimeText(i)}</span></>}
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -227,7 +217,7 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
       <details className="surface p-4">
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 [&::-webkit-details-marker]:hidden">All checks ({r.checks.length}) <ChevronDown className="size-4" aria-hidden /></summary>
         <ul className="mt-2 grid gap-1 text-xs text-ink-2">
-          {r.checks.map((c, i) => <li key={c.id + c.code + i}><span className="figure">{CHECK_TEXT[c.status]}</span> · {c.message}</li>)}
+          {r.checks.map((c, i) => <li key={c.id + c.code + i}><span className="figure">{CHECK_TEXT[c.status]}</span> · {checkText(c, r)}</li>)}
         </ul>
       </details>
 

@@ -87,7 +87,7 @@ export default function Properties() {
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <h1 className="text-3xl font-bold tracking-[-0.035em] text-ink">My Properties</h1>
-          <p className="mt-1 text-sm break-all text-ink-3">Signed in as {auth.user?.email ?? auth.user?.name}</p>
+          <p className="mt-1 text-sm break-words text-ink-3">Signed in as {auth.user?.email ?? auth.user?.name}</p>
         </div>
         {!empty && <StartChoices compact />}
       </div>

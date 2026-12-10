@@ -3,8 +3,8 @@ import { cn } from '@/lib/utils'
 
 /**
  * The calibrated photo-inspection bezel: an obsidian frame so photos read with true contrast
- * on the warm paper workspace. `controls` float inside the viewport; `header` and `footer` sit above and below it,
- * still inside the bezel. Labels go in the header, never on the photo, so they cannot cover the photo's own content.
+ * on the warm paper workspace. `header` sits above the photo; `controls` and `footer` sit below it, still inside the bezel.
+ * Nothing is drawn on top of the photo except alignment guides, so labels and buttons never hide evidence.
  */
 export function PhotoStage({ children, controls, header, footer, className }: { children: ReactNode; controls?: ReactNode; header?: ReactNode; footer?: ReactNode; className?: string }) {
   return (
@@ -12,8 +12,8 @@ export function PhotoStage({ children, controls, header, footer, className }: { 
       {header && <div className="px-1.5 pt-0.5 pb-1.5 text-[11px] font-semibold tracking-wide text-zinc-300 uppercase sm:px-2">{header}</div>}
       <div className="relative overflow-hidden rounded-[14px]">
         {children}
-        {controls && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">{controls}</div>}
       </div>
+      {controls && <div className="flex justify-center px-1 pt-2">{controls}</div>}
       {footer && <div className="px-2.5 pt-2.5 pb-1.5 sm:px-3">{footer}</div>}
     </div>
   )

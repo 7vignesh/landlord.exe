@@ -83,7 +83,7 @@ export const LIMITATIONS: readonly string[] = [
   'Dates marked "reported" come from the device clock, the photo metadata, or the tenant. They are not independently verified.',
   'Certificate revocation was not checked: this verifier works offline. A certificate revoked after signing would not be noticed.',
   'Trust comes only from the time-stamping roots configured in this verifier. A token from any other authority is reported as unverifiable, not as invalid.',
-  'Sharing and acknowledgement events were recorded by the ClearDeposit service. They are not independently verifiable and do not identify anyone.',
+  'Sharing and acknowledgement events were recorded by the landlord.exe service. They are not independently verifiable and do not identify anyone.',
   'The settlement figures are arithmetic over the evidence and assumptions listed in the bundle. They are not legal advice and not a prediction of any outcome.',
 ]
 

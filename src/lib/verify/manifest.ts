@@ -302,6 +302,6 @@ export function parseManifest(bytes: Uint8Array): BundleManifest {
     if (e instanceof CanonicalError) return fail('bad_json', `The manifest is not acceptable JSON (${e.message}).`)
     throw e
   }
-  if (canonicalize(value) !== text) fail('not_canonical', 'The manifest is not in canonical form, so it is not the file ClearDeposit would have written.')
+  if (canonicalize(value) !== text) fail('not_canonical', 'The manifest is not in canonical form, so it is not the file landlord.exe would have written.')
   return validateManifest(value)
 }

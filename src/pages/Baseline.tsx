@@ -8,6 +8,7 @@ import { DocumentsPanel } from '@/components/DocumentsPanel'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { useTimestampingAvailable } from '@/hooks/useTimestamping'
+import { useScrollEdges } from '@/hooks/useScrollEdges'
 import { useWorkspace } from '@/hooks/useWorkspace'
 import { PROVENANCE_LABELS } from '@/lib/provenance'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,7 @@ function goToDocuments() {
  */
 export function PhotoEvidence({ variant }: { variant: 'protect' | 'dispute' }) {
   const { ws } = useWorkspace()
+  const roomStrip = useScrollEdges<HTMLDivElement>()
   const timestamping = useTimestampingAvailable(ws.isDemo)
   const [roomId, setRoomId] = useState(ws.rooms[0]?.id ?? '')
   const [live, setLive] = useState(false)
@@ -114,7 +116,7 @@ export function PhotoEvidence({ variant }: { variant: 'protect' | 'dispute' }) {
         </div>
 
         <Tabs className="min-w-0" value={room?.id} onValueChange={(v) => setRoomId(String(v))}>
-          <TabsList variant="line" className="scroll-strip h-auto w-full justify-start gap-0 overflow-x-auto border-b border-hairline p-0">
+          <TabsList ref={roomStrip} variant="line" aria-label="Rooms" className="scroll-strip h-auto w-full justify-start gap-0 overflow-x-auto border-b border-hairline p-0">
             {ws.rooms.map((r) => {
               const count = baseline.filter((e) => e.roomId === r.id).length
               return (

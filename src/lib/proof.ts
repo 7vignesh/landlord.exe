@@ -11,8 +11,9 @@ export function proofId(item: Pick<EvidenceView, 'sha256'>): string {
 /** What the timestamp or date for this item actually is, in one line. */
 export function proofSummary(item: EvidenceView): string {
   if (item.provenance === 'live_tsa' && item.timestamp) {
+    // A simulated demo token's time is a demonstration time, never a time the file is shown to have existed by.
+    if (item.timestamp.simulated) return `Simulated RFC 3161 token · ${item.timestamp.tsaName} · demonstration time ${formatUtc(item.timestamp.genTimeUtc)}`
     const base = `RFC 3161 · ${item.timestamp.tsaName} · ${formatUtc(item.timestamp.genTimeUtc)}`
-    if (item.timestamp.simulated) return `${base} (simulated demo token)`
     return isServerValidated(item.timestamp) ? `${base} (validated by this server)` : `${base} (${LEGACY_TOKEN_NOTE.toLowerCase()})`
   }
   if (item.provenance === 'live_chain') {

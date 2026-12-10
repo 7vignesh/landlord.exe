@@ -28,15 +28,17 @@ export function SummaryBar({ totals }: { totals: AssessmentTotals }) {
   const high = totals.refundIfOnlyDocumentedCents
   const ranged = totals.pendingCents > 0
   return (
-    // Sticky from sm up, where it fits; on phones it would cover too much of the claims below.
-    <div className="z-20 -mx-4 bg-paper/95 px-4 pt-2 pb-2 backdrop-blur-sm sm:sticky sm:top-0 sm:mx-0 sm:px-0 print:static">
+    // Not sticky: the site header is already sticky, and a pinned receipt would sit under it and cover the claims.
+    <div className="pt-2">
       <div className="receipt overflow-hidden" data-testid="summary-bar">
         <div className="px-4 pt-4 pb-3 sm:px-5" aria-live="polite">
           <p className="eyebrow">{ranged ? 'Estimated refund range' : 'Estimated refund'}</p>
           <p className="figure mt-1 text-[1.5rem] leading-tight font-medium tracking-[-0.03em] text-ink sm:text-[1.9rem]" data-testid="stat-refund">
             {ranged ? (
               <>
-                <span data-testid="stat-refund-low">{formatMoney(low)}</span> <span className="text-[0.6em] text-ink-3">to</span> <span data-testid="stat-refund-high">{formatMoney(high)}</span>
+                {/* Each figure stays whole; on narrow screens the range breaks before "to", never inside a figure. */}
+                <span className="whitespace-nowrap" data-testid="stat-refund-low">{formatMoney(low)}</span>{' '}
+                <span className="whitespace-nowrap"><span className="text-[0.6em] text-ink-3">to</span> <span data-testid="stat-refund-high">{formatMoney(high)}</span></span>
               </>
             ) : (
               <span data-testid="stat-refund-high">{formatMoney(high)}</span>

@@ -16,7 +16,7 @@ export function ProofLines({ item, compact = false }: { item: EvidenceView; comp
         <dd className={compact ? 'figure truncate text-ink-2' : 'figure break-all text-ink-2'} title={item.sha256}>
           {compact ? shortHash(item.sha256, 16) : item.sha256}
         </dd>
-        <dt className="text-ink-3">{retro ? 'Date' : 'Time proof'}</dt>
+        <dt className="text-ink-3">{retro ? 'Date' : item.timestamp?.simulated ? 'Demo token' : 'Time proof'}</dt>
         <dd className="figure text-ink-2">{proofSummary(item)}</dd>
       </dl>
       {item.flags.length > 0 && (

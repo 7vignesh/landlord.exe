@@ -21,7 +21,6 @@ export default function Audit() {
 
   const pending = result?.claims.filter((c) => c.status === 'documentation_pending') ?? []
 
-  // A flex column (not a grid) so the ledger strip can stay sticky while the claims scroll under it.
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {result && <SummaryBar totals={result.totals} />}
