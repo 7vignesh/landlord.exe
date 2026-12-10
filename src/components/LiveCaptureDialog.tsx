@@ -38,6 +38,8 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
   const [working, setWorking] = useState(false)
   const [result, setResult] = useState<LiveCaptureResult | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Bumped on every reset, so a save that finishes after the dialog was closed or restarted cannot write its result back.
+  const generation = useRef(0)
 
   function setFile(next: File | null) {
     setFileState(next)
@@ -46,6 +48,7 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
   }
 
   function reset() {
+    generation.current++
     setFile(null)
     setFixture('')
     setTags('')
@@ -56,9 +59,11 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
 
   async function save() {
     if (!file) return
+    const gen = generation.current
     setWorking(true)
     setError(null)
     const out = await mutate((repo) => saveLiveCapture({ repo, file, roomId, phase: 'move_in', note: fixture.trim(), tags: parseTags(tags) }))
+    if (gen !== generation.current) return // closed or restarted meanwhile; the photo is saved and shows in the room grid
     setWorking(false)
     if (out.ok) setResult(out.value)
     else {
@@ -67,9 +72,19 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
     }
   }
 
+  /**
+   * Every way out of the dialog resets it. Base UI calls onOpenChange only for its own dismissals (close button, Esc,
+   * outside click), so buttons that close it must reset too, or reopening shows the previous photo's result.
+   */
+  function close() {
+    reset()
+    setWorking(false)
+    onOpenChange(false)
+  }
+
   const chainOnly = result && !result.receipt
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o) }}>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <p className="figure text-[11px] text-ink-3">New photo · {roomName}</p>
@@ -113,7 +128,7 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
               ))}
             <DialogFooter>
               <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={reset}>Add another</Button>
-              <Button type="button" className="h-11 sm:h-9" onClick={() => onOpenChange(false)}>Done</Button>
+              <Button type="button" className="h-11 sm:h-9" onClick={close}>Done</Button>
             </DialogFooter>
           </div>
         ) : (
@@ -150,7 +165,7 @@ export function LiveCaptureDialog({ open, onOpenChange, roomId, roomName }: { op
             <ActionError message={error} onRetry={file ? () => void save() : undefined} />
             {working && <p role="status" className="text-xs text-ink-3">{timestamping ? 'Fingerprinting and timestamping…' : 'Fingerprinting and saving…'}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={close}>Cancel</Button>
               <Button type="button" className="h-11 sm:h-9" disabled={!file || working} aria-busy={working || undefined} onClick={() => void save()}>
                 {working ? <Loader2 className="animate-spin" aria-hidden /> : <ShieldCheck aria-hidden />} Save photo
               </Button>

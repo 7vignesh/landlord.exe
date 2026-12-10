@@ -27,6 +27,8 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
   const [importing, setImporting] = useState(false)
   const [done, setDone] = useState<number | null>(null)
   const [importError, setImportError] = useState<string | null>(null)
+  // Bumped on every reset, so an import that finishes after the dialog was closed cannot write its result back.
+  const generation = useRef(0)
   // Preview URLs are created when a file is read and revoked when it leaves the list or the dialog unmounts.
   const urls = useRef(new Set<string>())
 
@@ -44,6 +46,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
   }
 
   function reset() {
+    generation.current++
     drafts.forEach((d) => revoke(d.previewUrl))
     setDrafts([])
     setProblems([])
@@ -84,6 +87,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
   const missingDates = drafts.filter((d) => !d.exif.dateTimeOriginal && !d.manualDate).length
 
   async function runImport() {
+    const gen = generation.current
     setImporting(true)
     setImportError(null)
     const finished = new Set<string>()
@@ -95,6 +99,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
       }
       return saved
     })
+    if (gen !== generation.current) return // closed meanwhile; the saved photos show in the room grid
     setImporting(false)
     if (out.ok) setDone(out.value)
     else {
@@ -107,8 +112,15 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
     }
   }
 
+  /** Every way out resets the dialog (see LiveCaptureDialog: Base UI does not call onOpenChange for our own buttons). */
+  function close() {
+    reset()
+    setImporting(false)
+    onOpenChange(false)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o) }}>
+    <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <p className="figure text-[11px] text-amber-900">Self-reported date</p>
@@ -129,7 +141,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
             <p className="text-sm text-ink">Imported <span className="figure">{done}</span> photo{done === 1 ? '' : 's'} as self-reported evidence.</p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={reset}>Import more</Button>
-              <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
+              <Button type="button" onClick={close}>Done</Button>
             </DialogFooter>
           </div>
         ) : (
@@ -194,7 +206,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
 
             <DialogFooter>
               {missingDates > 0 && <p className="mr-auto self-center text-xs text-amber-900"><span className="figure">{missingDates}</span> photo{missingDates === 1 ? ' needs' : 's need'} a date.</p>}
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button type="button" variant="outline" onClick={close}>Cancel</Button>
               <Button type="button" disabled={drafts.length === 0 || missingDates > 0 || importing} onClick={() => void runImport()}>
                 {importing && <Loader2 className="animate-spin" aria-hidden />} Import {drafts.length || ''} photo{drafts.length === 1 ? '' : 's'}
               </Button>
