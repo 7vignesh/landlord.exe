@@ -37,10 +37,10 @@ All routes except health, share and acknowledge need a signed-in user's token. O
 
 Tables:
 - `workspaces`, `rooms`, `evidence_items`, `timestamp_tokens`, `hash_chain`, `claims`, `audit_runs`;
-- `share_links`, `share_events`;
+- `share_links`, `share_events`, `share_events_duplicate_acks`;
 - `upload_reservations`, `pending_object_deletions`, `purge_receipts`.
 
-Every table has row level security scoped to the owner. Writes that must stay consistent go through server functions called only by the API's service identity, for example finalizing evidence and purging.
+Every table has row level security, so a user reaches only their own rows. Some writes are narrower still: for example, users may insert only certain `share_events` kinds. Writes that must stay consistent go through server functions called only by the API's service identity, for example finalizing evidence and purging.
 
 ## Trust boundaries
 

@@ -48,7 +48,7 @@ All screenshots use the synthetic "Unit 4B" demonstration data.
 - **Evidence bundle and Verify:** a portable ZIP that anyone can check in the browser or with OpenSSL. Pre-existing bundles stay verifiable.
 - **Privacy controls:** delete individual evidence, purge a property's evidence, and an operator procedure for account deletion.
 - **Zero-login demo:** the Unit 4B scenario (deposit ₹1,20,000; claimed ₹55,650; estimated refund ₹94,950 to ₹1,08,450) runs entirely in the browser.
-- Responsive from 320px, light and dark themes, WCAG 2.2 AA as the target (automated axe checks show no violations on the main screens).
+- Responsive from 320px, light and dark themes, WCAG 2.2 AA as the target. A one-off axe-core scan of the main screens and dialogs during the redesign found no violations; the script is `docs/design/landlord-exe-redesign/a11y.ts`. It is not part of CI.
 
 ## How a tenant uses it
 
@@ -133,15 +133,15 @@ Bundles are strict ZIPs with a canonical JSON manifest (`cleardeposit.bundle/1`)
 ## Privacy and security model
 
 - Tenants' data is isolated by Postgres row level security on every table. Cross-account access is covered by automated tests.
-- Evidence objects are private (Block Public Access, SSE-S3) and reachable only through short-lived presigned URLs issued to the owner or through a share link.
-- Share links are read-only, revocable and expire. Viewing and acknowledgement are logged without identifying the viewer.
+- Evidence objects are private and reachable only through short-lived presigned URLs, issued to the owner or through a share link. The bucket blocks public access, uses SSE-S3 and expires only `tmp/` staging objects; `scripts/check-bucket-posture.mjs` checks this.
+- Share links are read-only, revocable and expire after 30 days. Viewing and acknowledgement are logged without identifying the viewer.
 - The demo never contacts the server.
-- The app has a strict Content Security Policy (no `unsafe-inline` or `unsafe-eval`, no wildcard hosts), an anti-framing guard, and `no-store`, `nosniff` and `DENY` framing headers on every API response.
+- The app has a strict Content Security Policy (no `unsafe-inline` or `unsafe-eval`, no wildcard hosts), an anti-framing guard, and `no-store`, `nosniff` and `DENY` framing headers on API JSON responses.
 - Operational security rules for contributors and coding agents are in [AGENTS.md](AGENTS.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
 ## Local development
 
-Requirements: Node.js 22+, Docker Desktop (local backend and MinIO for evidence storage), and the AWS CLI v2 with Amplify Gen 3 support for the local backend.
+Requirements: Node.js 22 (the version used in development), Docker Desktop (local backend and MinIO for evidence storage), and the AWS CLI v2 with Amplify Gen 3 support for the local backend.
 
 ```bash
 npm ci
@@ -156,7 +156,7 @@ The zero-login demo works without Docker or a backend. More detail in [docs/deve
 ```bash
 npx tsc --noEmit -p tsconfig.app.json && npx tsc --noEmit -p tsconfig.server.json
 npm run lint
-npx vitest run                    # unit, UI (jsdom), engine, verifier, OpenSSL interop (if OpenSSL is installed)
+npx vitest run                    # unit, UI (jsdom), engine, verifier; OpenSSL interop tests run only if OpenSSL is at C:/msys64/ucrt64/bin/openssl.exe, otherwise they are skipped
 npm run test:e2e                  # Playwright against the local stack, desktop 1280x800 and phone 390x844
 node scripts/smoke.mjs http://localhost:5173
 ```

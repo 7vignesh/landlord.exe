@@ -39,7 +39,7 @@ Testing against the live app must use your own throwaway accounts and synthetic 
 - **Verification** runs offline in the browser, and trust comes only from pinned roots. Certificate revocation is not checked; every result says so.
 - **Browser hardening:**
   - a strict Content Security Policy (meta tag, no unsafe directives) and an anti-framing guard;
-  - API responses are `no-store`, `nosniff` and never framed.
+  - API JSON responses are `no-store`, `nosniff`, `X-Frame-Options: DENY` and `frame-ancestors 'none'`.
 - **Operations:** production is deployed with a scoped, short-lived IAM Identity Center role, never root, under the rules in [AGENTS.md](AGENTS.md).
 
 ## Known limitations

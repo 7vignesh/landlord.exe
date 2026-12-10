@@ -2,10 +2,10 @@
 
 ## Requirements
 
-- Node.js 22 or later and npm.
+- Node.js 22 (the version used in development) and npm.
 - Docker Desktop, for the local Amplify backend (Postgres and auth) and MinIO (S3-compatible evidence storage).
 - The AWS CLI v2 with the `amplifygen3` commands (`aws amplifygen3 local ...`). The local stack needs no AWS account access.
-- Optional: OpenSSL 1.1+ on the PATH or at `C:/msys64/ucrt64/bin/openssl.exe`, for the OpenSSL interoperability tests.
+- Optional: OpenSSL at `C:/msys64/ucrt64/bin/openssl.exe`, the path the interoperability tests look for. Without it those tests are skipped.
 
 ## Run
 
