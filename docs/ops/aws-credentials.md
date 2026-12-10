@@ -38,6 +38,6 @@ It does not allow:
 - the preview environment;
 - S3 object reads, writes or deletes;
 - the `db` commands;
-- `amplifygen3:Connect` (direct backend service access), which was granted temporarily for the 2026-12-10 synthetic test-account cleanup and then removed.
+- `amplifygen3:Connect` (direct backend service access), which was granted temporarily for the 2026-12-10 synthetic test-account cleanup. Its removal was approved on 2026-12-10 and is waiting for the administrator to apply it; until then the applied policy still has 10 statements.
 
 Test data on production is removed through the app's own purge (`deleteProperty`). Deleting a throwaway sign-in identity needs `amplifygen3:Connect`, which the routine role no longer has. An administrator does it, or the grant is re-added temporarily with the owner's approval.
