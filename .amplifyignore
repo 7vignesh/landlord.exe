@@ -1,0 +1,4 @@
+# Files the Amplify build does not need; kept out of `aws amplifygen3 deploy` source uploads (same syntax as .gitignore).
+# Design screenshots and inventories (documentation only)
+docs/design/
+docs/screenshots/
