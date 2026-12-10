@@ -8,6 +8,22 @@
 
 A root is added only after a genuine token from that provider verifies with both this verifier and `openssl ts -verify` (see `docs/ops/tsa-terms.md`; FreeTSA is the prepared candidate). Record: subject, SHA-256 of the certificate, SHA-256 of the SPKI, source URL, date downloaded, and the trust-list version bump.
 
+### Demonstration root identity and fingerprint formats
+
+The same certificate has two different SHA-256 values, depending on which bytes are hashed. **The certificate fingerprint (DER) is its identity.**
+
+| What is hashed | SHA-256 | How to reproduce |
+|---|---|---|
+| The certificate itself (DER), the standard certificate fingerprint | `fda2a6d24abcda8f20e662d236130a99463d4fb6fb2d44992fd271df8e033050` | `openssl x509 -in cleardeposit-demonstration-root.pem -noout -fingerprint -sha256` |
+| The PEM text file `public/trust/cleardeposit-demonstration-root.pem` (base64 plus header lines) | `7eb68ae5e607ceffc482c035155f7e86ff68a5e94531aeb495a7cf103b16a62a` | `sha256sum cleardeposit-demonstration-root.pem` (PowerShell: `Get-FileHash -Algorithm SHA256`) |
+
+- Subject `CN=ClearDeposit Demonstration Test Root`, serial `1009`, valid from 2020-01-01 to 2036-01-01.
+- The embedded verifier anchor (`src/lib/demo/demoRoot.generated.ts`, DER base64) hashes to the same `fda2a6d2…033050`.
+- The file served at `/trust/cleardeposit-demonstration-root.pem` in production on 2026-12-10 hashed to `7eb68ae5…b16a62a` (file) and `fda2a6d2…033050` (certificate), so it is the identical file.
+- Unchanged since commit `e916120`. The sample bundle regeneration in `1014843` did not touch it.
+
+A file hash changes if only the line endings or PEM wrapping change. The certificate fingerprint does not. Compare certificate fingerprints when checking identity.
+
 The server uses the same `PRODUCTION_ANCHORS` to decide whether a capture is stored as `live_tsa`. Demonstration roots never count on the server and never produce a green "anchored" result on the Verify page.
 
 ## Supported profile (enforced in `src/lib/verify/tsr.ts`)
