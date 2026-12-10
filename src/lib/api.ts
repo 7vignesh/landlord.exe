@@ -54,11 +54,12 @@ export async function apiAsUser<T>(path: string, init: { method?: string; body?:
   return parse<T>(res)
 }
 
-/** Calls a public `/api/*` route (the landlord share view). */
-export async function apiPublic<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+/** Calls a public `/api/*` route (the landlord share view). `signal` lets the caller stop waiting (a timeout). */
+export async function apiPublic<T>(path: string, init: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   return parse<T>(
     await fetch(path, {
       method: init.method ?? 'GET',
+      signal: init.signal,
       ...(init.body !== undefined ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(init.body) } : {}),
     }),
   )

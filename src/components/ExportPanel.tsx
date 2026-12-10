@@ -1,3 +1,4 @@
+import { APP_NAME } from '@/lib/brand'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Download, FileArchive, Loader2, ShieldCheck, TriangleAlert } from 'lucide-react'
@@ -39,7 +40,7 @@ export function ExportPanel() {
           <p className="eyebrow flex items-center gap-1.5"><FileArchive className="size-3.5" aria-hidden /> Evidence bundle</p>
           <h2 id="export-heading" className="mt-0.5 text-base font-semibold">Download a bundle anyone can check</h2>
           <p className="mt-1 text-sm text-ink-2">
-            One ZIP with the original files, their fingerprints, timestamps, this calculation and the report. Your landlord, a mediator or anyone else can check it on the Verify page or with OpenSSL, without an account and without trusting {ws.isDemo ? 'this demo' : 'ClearDeposit'}.
+            One ZIP with the original files, their fingerprints, timestamps, this calculation and the report. Your landlord, a mediator or anyone else can check it on the Verify page or with OpenSSL, without an account and without trusting {ws.isDemo ? 'this demo' : APP_NAME}.
           </p>
           <p className="mt-2 text-xs text-ink-3">
             {included.length} items included{privateDocs > 0 ? `; ${privateDocs} private document${privateDocs === 1 ? '' : 's'} left out (include them on the evidence page)` : ''}. Photos keep their original metadata, such as location and camera details, because changing a file would change its fingerprint.

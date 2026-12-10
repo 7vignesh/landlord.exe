@@ -3,11 +3,13 @@ import { cn } from '@/lib/utils'
 
 /**
  * The calibrated photo-inspection bezel: an obsidian frame so photos read with true contrast
- * on the warm paper workspace. `controls` float inside the viewport; `footer` sits under it, still inside the bezel.
+ * on the warm paper workspace. `controls` float inside the viewport; `header` and `footer` sit above and below it,
+ * still inside the bezel. Labels go in the header, never on the photo, so they cannot cover the photo's own content.
  */
-export function PhotoStage({ children, controls, footer, className }: { children: ReactNode; controls?: ReactNode; footer?: ReactNode; className?: string }) {
+export function PhotoStage({ children, controls, header, footer, className }: { children: ReactNode; controls?: ReactNode; header?: ReactNode; footer?: ReactNode; className?: string }) {
   return (
     <div className={cn('rounded-[20px] bg-obsidian p-1.5 text-snow sm:p-2', className)}>
+      {header && <div className="px-1.5 pt-0.5 pb-1.5 text-[11px] font-semibold tracking-wide text-zinc-300 uppercase sm:px-2">{header}</div>}
       <div className="relative overflow-hidden rounded-[14px]">
         {children}
         {controls && <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center px-3">{controls}</div>}
@@ -41,7 +43,7 @@ export function StagePill<T extends string>({
             aria-label={o.short ? o.label : undefined}
             onClick={() => onChange(o.value)}
             className={cn(
-              'flex h-8 min-w-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ease-out [&_svg]:size-3.5 [&_svg]:shrink-0',
+              'flex h-11 min-w-0 items-center gap-1.5 rounded-full px-3 sm:h-8 text-xs font-semibold whitespace-nowrap transition-colors duration-150 ease-out [&_svg]:size-3.5 [&_svg]:shrink-0',
               'focus-visible:ring-2 focus-visible:ring-signal focus-visible:outline-none',
               active ? 'bg-paper text-ink' : 'text-zinc-300 hover:bg-sheet/10 hover:text-white',
             )}

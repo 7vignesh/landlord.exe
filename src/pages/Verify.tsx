@@ -93,7 +93,7 @@ export default function Verify() {
         <p className="eyebrow">Verify</p>
         <h1 className="mt-1 text-2xl font-bold tracking-[-0.025em] sm:text-3xl">Check an evidence bundle</h1>
         <p className="mt-2 max-w-2xl text-sm text-ink-2">
-          A tenant sent you a ClearDeposit bundle, or you want to check your own. This page checks it in your browser: the file is not uploaded anywhere. You can also check it without this site, using OpenSSL.
+          A tenant sent you an evidence bundle, or you want to check your own. This page checks it in your browser: the file is not uploaded anywhere. You can also check it without this site, using OpenSSL.
         </p>
 
         <div
@@ -121,7 +121,7 @@ export default function Verify() {
 
         <div aria-live="polite" className="mt-6">
           {state.kind === 'working' && (
-            <p className="flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Checking {state.name} on this device…</p>
+            <p className="flex items-center gap-2 text-sm text-ink-3"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Checking {state.name} on this device…</p>
           )}
           {state.kind === 'error' && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{state.message}</p>}
           {state.kind === 'done' && <Result name={state.name} r={state.result} />}
@@ -133,11 +133,12 @@ export default function Verify() {
   )
 }
 
-function Axis({ n, title, tone, heading, body, testId }: { n: number; title: string; tone: BadgeTone; heading: string; body: string; testId: string }) {
+function Axis({ n, area, question, tone, heading, body, testId }: { n: number; area: string; question: string; tone: BadgeTone; heading: string; body: string; testId: string }) {
   return (
-    <section className="surface min-w-0 p-4" aria-labelledby={`axis-${n}`} data-testid={testId}>
-      <p className="eyebrow" id={`axis-${n}`}>{n} · {title}</p>
-      <ToneBadge tone={tone} className="mt-2 text-[13px]"><span data-testid={`${testId}-status`}>{heading}</span></ToneBadge>
+    <section className="surface flex min-w-0 flex-col p-4" aria-labelledby={`axis-${n}`} data-testid={testId}>
+      <p className="figure text-[11px] text-ink-3">{String(n).padStart(2, '0')} {'\u00b7'} {area}</p>
+      <h3 className="mt-1 text-[15px] leading-snug font-semibold text-ink" id={`axis-${n}`}>{question}</h3>
+      <ToneBadge tone={tone} className="mt-3 self-start text-[13px] whitespace-normal"><span data-testid={`${testId}-status`}>{heading}</span></ToneBadge>
       <p className="mt-2 text-sm text-ink-2">{body}</p>
     </section>
   )
@@ -178,15 +179,11 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
           This is a demonstration bundle. Its timestamps come from a test authority whose key is public, so they show how checking works but are not evidence of any real time.
         </p>
       )}
-      <ul className="grid gap-1 text-sm text-ink-2" data-testid="verify-axes-plain">
-        <li><span className="font-semibold text-ink">Integrity:</span> are the files exactly the ones listed when the bundle was made?</li>
-        <li><span className="font-semibold text-ink">Timestamps:</span> can an outside authority show each file existed by a certain time?</li>
-        <li><span className="font-semibold text-ink">Calculation:</span> do the figures follow from the inputs, and do those inputs match the listed evidence and deposit?</li>
-      </ul>
+      <p className="text-sm text-ink-2" data-testid="verify-axes-plain">Three separate questions, answered separately. A good answer to one says nothing about the others.</p>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <Axis n={1} title="Bundle integrity" tone={integrity.tone} heading={integrity.title} body={r.anchor.existedByUtc ? `${integrity.body} The manifest existed by ${formatUtc(r.anchor.existedByUtc)}.` : integrity.body} testId="axis-integrity" />
-        <Axis n={2} title="Timestamp evidence" {...time} testId="axis-time" />
-        <Axis n={3} title="Calculation" tone={repro.tone} heading={repro.title} body={repro.body} testId="axis-repro" />
+        <Axis n={1} area="Integrity" question="Do the files match the supplied fingerprints?" tone={integrity.tone} heading={integrity.title} body={r.anchor.existedByUtc ? `${integrity.body} The manifest existed by ${formatUtc(r.anchor.existedByUtc)}.` : integrity.body} testId="axis-integrity" />
+        <Axis n={2} area="Time" question="Is there independently validated timestamp evidence?" {...time} testId="axis-time" />
+        <Axis n={3} area="Calculation" question="Can the financial calculation be reproduced?" tone={repro.tone} heading={repro.title} body={repro.body} testId="axis-repro" />
       </div>
 
       {problems.length > 0 && (
@@ -228,7 +225,7 @@ function Result({ name, r }: { name: string; r: VerificationResult }) {
       </section>
 
       <details className="surface p-4">
-        <summary className="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold [&::-webkit-details-marker]:hidden">All checks ({r.checks.length}) <ChevronDown className="size-4" aria-hidden /></summary>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 [&::-webkit-details-marker]:hidden">All checks ({r.checks.length}) <ChevronDown className="size-4" aria-hidden /></summary>
         <ul className="mt-2 grid gap-1 text-xs text-ink-2">
           {r.checks.map((c, i) => <li key={c.id + c.code + i}><span className="figure">{CHECK_TEXT[c.status]}</span> · {c.message}</li>)}
         </ul>

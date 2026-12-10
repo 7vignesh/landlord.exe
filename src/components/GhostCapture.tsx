@@ -96,6 +96,13 @@ export function GhostCapture({
   return (
     <div className="grid grid-cols-1 gap-3" data-testid="ghost-capture">
       <PhotoStage
+        header={
+          showOverlay ? (
+            <div className="flex flex-wrap justify-between gap-x-2"><span>Move-out view</span><span className="figure normal-case tracking-normal">Move-in ghost at {opacity}%</span></div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1" aria-hidden><span>Move-in</span><span>Move-out</span></div>
+          )
+        }
         controls={
           <StagePill
             label="Capture layout"
@@ -139,21 +146,20 @@ export function GhostCapture({
               alt={baselineAlt}
               aria-hidden
               data-testid="ghost-overlay"
-              className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-150"
+              className="pointer-events-none absolute inset-0 size-full object-cover transition-opacity duration-150 motion-reduce:transition-none"
               style={{ opacity: opacity / 100 }}
             />
             <AlignmentGuides />
-            <span className="figure pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] text-snow">Ghost: move-in at {opacity}%</span>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-1 bg-obsidian">
             <figure className="relative aspect-[4/3] bg-zinc-800">
               <img src={baselineUrl} alt={baselineAlt} className="size-full object-cover" />
-              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold text-snow">Move-in</figcaption>
+              <figcaption className="sr-only">Move-in</figcaption>
             </figure>
             <figure className="relative aspect-[4/3] bg-zinc-800">
               {live ?? <div className="grid size-full place-items-center p-2 text-center text-xs text-zinc-300">No move-out photo yet</div>}
-              <figcaption className="absolute top-2 left-2 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold text-snow">Move-out</figcaption>
+              <figcaption className="sr-only">Move-out</figcaption>
             </figure>
           </div>
         )}

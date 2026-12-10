@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { CheckCircle2, Loader2, Lock, Scale, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, Loader2, Lock, RotateCcw, Scale, TriangleAlert } from 'lucide-react'
 import { ReportView } from '@/components/ReportView'
 import { SiteHeader } from '@/components/SiteHeader'
 import { ToneBadge } from '@/components/badges'
@@ -17,9 +17,13 @@ import type { WorkspaceView } from '@/lib/repo'
 import { SHARE_CAVEAT, SHARE_LABELS, type ShareStatus } from '@/lib/share'
 import { snapshotToView, type ShareSnapshot } from '@/lib/shareSnapshot'
 
+/** How long to wait for the packet. A slow cold start is normal; a hung request should not spin forever. */
+const LOAD_TIMEOUT_MS = 20_000
+const SLOW_HINT_MS = 4_000
+
 type State =
   | { kind: 'loading' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; retry: boolean }
   | { kind: 'ready'; ws: WorkspaceView; status?: ShareStatus; acknowledgedAt?: string; live: boolean; snapshotSha256?: string; acknowledgedSha256?: string }
 
 /**
@@ -31,14 +35,17 @@ export default function Share() {
   const [state, setState] = useState<State>({ kind: 'loading' })
   const [acking, setAcking] = useState(false)
   const [ackError, setAckError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [slow, setSlow] = useState(false)
   const generatedAtUtc = useGeneratedAt()
 
   useEffect(() => {
     let active = true
+    const slowTimer = setTimeout(() => active && setSlow(true), SLOW_HINT_MS)
     const load =
       token === DEMO_SHARE_TOKEN
         ? demoRepository.load().then((ws): State => ({ kind: 'ready', ws, live: false }))
-        : apiPublic<ShareSnapshot>(`/api/share/${encodeURIComponent(token)}`).then(
+        : apiPublic<ShareSnapshot>(`/api/share/${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) }).then(
             (s): State => ({
               kind: 'ready',
               ws: snapshotToView(s, APP_AUDIT_CONFIG),
@@ -49,21 +56,38 @@ export default function Share() {
               live: true,
             }),
           )
-    load.then(
-      (next) => active && setState(next),
-      (e: unknown) =>
-        active &&
-        setState({
-          kind: 'error',
-          message: e instanceof ApiError && e.status === 404 ? 'This link is not valid, has expired, or was revoked by the tenant.' : 'The packet could not be loaded. Try again in a moment.',
-        }),
-    )
+    load
+      .then(
+        (next) => active && setState(next),
+        (e: unknown) => {
+          if (!active) return
+          const notFound = e instanceof ApiError && e.status === 404
+          const timedOut = e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError')
+          setState({
+            kind: 'error',
+            retry: !notFound,
+            message: notFound
+              ? 'This link is not valid, has expired, or was revoked by the tenant. Ask the tenant for a new link.'
+              : timedOut
+                ? 'The packet took too long to load. Check your connection and try again.'
+                : 'The packet could not be loaded. Try again in a moment.',
+          })
+        },
+      )
+      .finally(() => clearTimeout(slowTimer))
     return () => {
       active = false
+      clearTimeout(slowTimer)
     }
-  }, [token])
+  }, [token, attempt])
 
   const result = useMemo(() => (state.kind === 'ready' ? assess(state.ws).result : null), [state])
+
+  function retry() {
+    setState({ kind: 'loading' })
+    setSlow(false)
+    setAttempt((n) => n + 1)
+  }
 
   async function acknowledge() {
     setAcking(true)
@@ -89,11 +113,17 @@ export default function Share() {
             <TriangleAlert aria-hidden />
             <AlertTitle>This link cannot be opened</AlertTitle>
             <AlertDescription>
-              {state.message} <Link className="underline" to="/">Back to the home page</Link>
+              <p>{state.message}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {state.retry && (
+                  <Button type="button" variant="outline" size="sm" onClick={retry}><RotateCcw aria-hidden /> Try again</Button>
+                )}
+                <Link className={buttonVariants({ variant: 'ghost', size: 'sm' })} to="/">Back to the home page</Link>
+              </div>
             </AlertDescription>
           </Alert>
         ) : state.kind === 'loading' || !result ? (
-          <p className="flex items-center justify-center gap-2 py-12 text-sm text-ink-3"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading shared packet…</p>
+          <div role="status" className="grid justify-items-center gap-1 py-12 text-sm text-ink-3" data-testid="share-loading"><p className="flex items-center gap-2"><Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> Loading the shared packet</p>{slow && <p className="text-xs">Still loading. The first request can take a few seconds.</p>}</div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
             <section

@@ -113,7 +113,8 @@ describe('GhostCapture', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: /Side by side/ }))
     expect(screen.queryByTestId('ghost-overlay')).toBeNull()
-    expect(screen.getByText('Move-in')).toBeTruthy()
+    // Shown once in the bezel header and once as the figure caption for screen readers.
+    expect(screen.getAllByText('Move-in').length).toBeGreaterThan(0)
     expect(screen.getByText('No move-out photo yet')).toBeTruthy()
   })
 

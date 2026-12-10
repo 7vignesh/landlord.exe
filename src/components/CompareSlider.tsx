@@ -15,6 +15,7 @@ export function CompareSlider({
   afterLabel = 'Move-out',
   alt,
   className,
+  showLabels = true,
 }: {
   beforeSrc: string
   afterSrc: string
@@ -22,6 +23,8 @@ export function CompareSlider({
   afterLabel?: string
   alt: string
   className?: string
+  /** Off when the surrounding PhotoStage shows the labels in its header, off the photo. */
+  showLabels?: boolean
 }) {
   const [pos, setPos] = useState(50)
   const box = useRef<HTMLDivElement>(null)
@@ -79,8 +82,8 @@ export function CompareSlider({
         style={{ clipPath: `inset(0 ${100 - pos}% 0 0)` }}
         draggable={false}
       />
-      <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{beforeLabel}</span>
-      <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{afterLabel}</span>
+      {showLabels && <span className="pointer-events-none absolute top-3 left-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{beforeLabel}</span>}
+      {showLabels && <span className="pointer-events-none absolute top-3 right-3 rounded-md bg-obsidian/85 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-snow uppercase">{afterLabel}</span>}
 
       <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-sheet" style={{ left: `${pos}%` }} />
       <div
