@@ -12,3 +12,32 @@ Finding: the CLI session used for the 2026-12-09 inspection and today's S3 chang
 5. When it works, delete any root access keys (console, Security credentials). This step is yours; it was not done here.
 
 Cost: IAM and IAM Identity Center are free.
+## Current configuration (2026-12-10)
+
+Routine AWS work for this project uses IAM Identity Center with short-lived credentials. There are no IAM users and no access keys.
+
+| Item | Value |
+|---|---|
+| Identity Center instance | `<identity-center-instance>`, organization instance, primary region us-west-2, portal https://<identity-store-id>.awsapps.com/start |
+| User | `landlordexe-deployer` (MFA registered by the owner) |
+| Permission set | `LandlordExeDeployer`, session `PT1H`, inline policy only, no managed policies, assigned to account <account-id> |
+| CLI profile | `landlordexe-deployer` (SSO region us-west-2, CLI region us-east-1, scope `sso:account:access`) |
+| Guard | `<home>\landlordexe-deployer\guard.ps1` stops unless the caller is `assumed-role/AWSReservedSSO_LandlordExeDeployer_*` |
+
+What the routine policy (`LandlordExeDeployer-policy-routine.json`, 9 statements) allows:
+- deploy to `handoverproof` **production only**;
+- read the app, its environment, deployments, aliases, branches (migration status) and the `cleardeposit_evidence` integration;
+- roll back on the production alias (`UpdateAliasRouting`, `CancelGradualRollout`);
+- read the app's own log groups;
+- read-only bucket settings and `ListBucket` (object names only) on `cleardeposit-evidence-<account-id>-us-east-1`.
+
+It does not allow:
+- any IAM action;
+- deleting apps, environments, branches or deployments;
+- environment variables, access control, domains, integrations, networking or the firewall;
+- the preview environment;
+- S3 object reads, writes or deletes;
+- the `db` commands;
+- `amplifygen3:Connect` (direct backend service access), which was granted temporarily for the 2026-12-10 synthetic test-account cleanup and then removed.
+
+Test data on production is removed through the app's own purge (`deleteProperty`). Deleting a throwaway sign-in identity needs `amplifygen3:Connect`, which the routine role no longer has. An administrator does it, or the grant is re-added temporarily with the owner's approval.
