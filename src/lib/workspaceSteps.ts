@@ -1,10 +1,12 @@
-﻿import type { WorkspaceMode, WorkspaceView } from './repo'
+import type { WorkspaceMode, WorkspaceView } from './repo'
 
 export type WorkspaceStep = 'baseline' | 'move-out' | 'evidence' | 'audit' | 'report'
 
 export interface StepDef {
   to: WorkspaceStep
   label: string
+  /** For the compact phone tabs. */
+  short: string
 }
 
 /**
@@ -13,15 +15,15 @@ export interface StepDef {
  */
 export const STEPS_BY_MODE: Readonly<Record<WorkspaceMode, readonly StepDef[]>> = {
   protect: [
-    { to: 'baseline', label: 'Move-in' },
-    { to: 'move-out', label: 'Move-out' },
-    { to: 'audit', label: 'Deductions' },
-    { to: 'report', label: 'Report & share' },
+    { to: 'baseline', label: 'Move-in', short: 'Move-in' },
+    { to: 'move-out', label: 'Move-out', short: 'Move-out' },
+    { to: 'audit', label: 'Deductions', short: 'Deductions' },
+    { to: 'report', label: 'Report & share', short: 'Report' },
   ],
   dispute: [
-    { to: 'audit', label: 'Deductions' },
-    { to: 'evidence', label: 'Evidence' },
-    { to: 'report', label: 'Report & share' },
+    { to: 'audit', label: 'Deductions', short: 'Deductions' },
+    { to: 'evidence', label: 'Evidence', short: 'Evidence' },
+    { to: 'report', label: 'Report & share', short: 'Report' },
   ],
 }
 

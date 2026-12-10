@@ -18,13 +18,14 @@ export function BrandMark({ className }: { className?: string }) {
 
 /**
  * The wordmark: "landlord" in the sans, ".exe" in the mono on a lime chip. Screen readers read the plain name.
- * It scales with the surrounding font size. `compact` shows only the mark below 380px wide (very small phones).
+ * It scales with the surrounding font size. `compact` shows only the mark below 380px wide (very small phones);
+ * `compact="sm"` shows only the mark below the sm breakpoint, for headers with more controls.
  */
-export function Wordmark({ className, mark = true, compact = false }: { className?: string; mark?: boolean; compact?: boolean }) {
+export function Wordmark({ className, mark = true, compact = false }: { className?: string; mark?: boolean; compact?: boolean | 'sm' }) {
   return (
     <span className={cn('inline-flex items-center gap-2 font-bold tracking-[-0.03em] text-ink', className)}>
       {mark && <BrandMark className="size-[1.75em]" />}
-      <span aria-hidden className={cn('items-baseline', compact ? 'hidden min-[380px]:inline-flex' : 'inline-flex')}>
+      <span aria-hidden className={cn('items-baseline', compact === 'sm' ? 'hidden sm:inline-flex' : compact ? 'hidden min-[380px]:inline-flex' : 'inline-flex')}>
         {APP_NAME_PARTS.base}
         <span className="wordmark-ext ml-px rounded-[0.3em] bg-lime px-[0.28em] py-[0.04em] text-[0.86em] tracking-[-0.02em] text-on-lime">{APP_NAME_PARTS.ext}</span>
       </span>

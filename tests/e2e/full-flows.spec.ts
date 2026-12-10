@@ -270,7 +270,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('3 · create a property with custom deposit and lease; it persists in PostgreSQL', async () => {
-    await page.getByRole('link', { name: 'Moving in' }).click()
+    await page.getByTestId('start-protect').click()
     await expect(page).toHaveURL(/\/start\/protect$/)
     await page.getByLabel('Which place?').fill('E2E Flat 12, Green Park')
     await page.getByLabel('Move-in date').fill('2023-09-01')
@@ -303,12 +303,12 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     const file = fixture('wall-baseline.jpg')
     const expectedHash = sha256OfFile(file)
 
-    await page.getByRole('button', { name: /Live capture \(Tier 1\)/ }).click()
+    await page.getByRole('button', { name: 'Take a new photo', exact: true }).click()
     await page.locator('#live-file').setInputFiles(file)
     await expect(page.getByAltText('Selected photo preview')).toBeVisible()
     await page.getByLabel('What is shown (fixture)').fill('Living wall above sofa')
     await page.getByLabel('Damage already present (optional, comma separated)').fill('wall-scuff')
-    await page.getByRole('button', { name: /Hash, timestamp and save/ }).click()
+    await page.getByRole('button', { name: 'Save photo' }).click()
     const result = page.getByTestId('capture-result')
     await expect(result).toBeVisible({ timeout: 45_000 })
     await expect(page.getByTestId('capture-hash')).toHaveText(expectedHash)
@@ -347,7 +347,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
   })
 
   test('5 · Tier 2 retroactive import: EXIF-dated and EXIF-stripped photos', async () => {
-    await page.getByRole('button', { name: /I already moved in/ }).click()
+    await page.getByRole('button', { name: 'Import older photos', exact: true }).click()
     await expect(page.getByText(/These photos are labelled/)).toBeVisible()
     await page.locator('#retro-files').setInputFiles([fixture('exif-dated.jpg'), fixture('exif-stripped.jpg')])
     const drafts = page.getByTestId('retro-draft')
@@ -367,7 +367,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await dated.getByLabel('What is shown').fill('Bathroom mirror, camera roll')
     await expectNoHorizontalOverflow(page, 'retro import dialog')
     await page.getByRole('button', { name: /^Import 2 photos/ }).click()
-    await expect(page.getByTestId('import-result')).toContainText('Imported 2 photos as Tier 2 evidence.')
+    await expect(page.getByTestId('import-result')).toContainText('Imported 2 photos as self-reported evidence.')
     await page.getByRole('button', { name: 'Done' }).click()
 
     await page.reload()
@@ -521,7 +521,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     await expect(landlord.page.getByTestId('report').getByRole('heading', { name: 'E2E Flat 12, Green Park' })).toBeVisible()
     await expect(landlord.page.getByTestId('report-claim')).toHaveCount(2)
     await expectImagesLoaded(landlord.page, '[data-testid="report"] img')
-    for (const name of [/Add claim/, /^Edit$/, /Delete/, /Purge/, /Live capture/, /I already moved in/, /Create share link/]) {
+    for (const name of [/Add claim/, /^Edit$/, /Delete/, /Purge/, /Take a new photo/, /Import older photos/, /Create share link/]) {
       await expect(landlord.page.getByRole('button', { name })).toHaveCount(0)
     }
     await expect(landlord.page.getByRole('link', { name: 'Sign In' })).toBeVisible()
@@ -564,7 +564,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
     registerUser(emailB)
     await b.page.getByRole('button', { name: 'Create account' }).click()
     await expect(b.page.getByRole('heading', { name: 'My Properties' })).toBeVisible()
-    await expect(b.page.getByText('Nothing here yet')).toBeVisible()
+    await expect(b.page.getByText('No rentals yet')).toBeVisible()
 
     // The UI: userA's property does not exist for userB.
     b.guards.allow(404)
@@ -655,7 +655,7 @@ test.describe.serial('2–9 · Real account: auth, property, uploads, audit, sha
 
   test('10 · dispute without a move-in record: deductions, a private document, export and local verification', async () => {
     await page.goto('/properties')
-    await page.getByRole('link', { name: 'Review deductions' }).click()
+    await page.getByTestId('start-dispute').click()
     await expect(page).toHaveURL(/\/start\/dispute$/)
     await page.getByLabel('Which place?').fill('E2E Dispute Flat')
     await page.getByLabel('Security deposit paid (₹)').fill('50000')

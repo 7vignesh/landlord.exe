@@ -1,6 +1,4 @@
 import type { ReactNode } from 'react'
-import type { AssessmentTotals } from '@/lib/audit/v2'
-import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /**
@@ -25,14 +23,4 @@ export function ReceiptLine({ label, value, tone, note, testId, strong = false }
       {note && <p className="mt-0.5 text-xs text-ink-3">{note}</p>}
     </div>
   )
-}
-
-/** Formats the refund (a single figure, or the range when charges are still waiting for documents). */
-export function refundText(t: AssessmentTotals): string {
-  return t.pendingCents > 0 ? `${formatMoney(t.refundIfPendingAllowedCents)} – ${formatMoney(t.refundIfOnlyDocumentedCents)}` : formatMoney(t.refundIfOnlyDocumentedCents)
-}
-
-/** True when either end of the refund is negative: the charges in that scenario exceed the deposit. */
-export function refundHasNegative(t: AssessmentTotals): boolean {
-  return t.refundIfPendingAllowedCents < 0 || t.refundIfOnlyDocumentedCents < 0
 }

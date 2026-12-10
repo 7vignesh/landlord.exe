@@ -67,7 +67,7 @@ async function run(name, viewport, steps, options = {}) {
 async function tour(page, shot) {
   await page.goto(base)
   await page.getByRole('heading', { level: 1 }).waitFor()
-  await page.getByText('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.').waitFor()
+  await page.getByText('Keep the evidence. Question the deductions. Know where your money went.').waitFor()
   await shot('01-landing')
 
   // 1-click demo, no login wall
@@ -83,16 +83,16 @@ async function tour(page, shot) {
   await shot('03-baseline-bathroom-tier2')
 
   // Tier 1 live capture with an uploaded photo (the TSA may or may not be reachable: both end states are valid)
-  await page.getByRole('button', { name: /Live capture \(Tier 1\)/ }).click()
+  await page.getByRole('button', { name: 'Take a new photo', exact: true }).click()
   await page.locator('#live-file').setInputFiles({ name: 'kitchen.png', mimeType: 'image/png', buffer: PNG_1PX })
   await page.getByLabel('What is shown (fixture)').fill('Smoke test fixture')
-  await page.getByRole('button', { name: /Hash, timestamp and save/ }).click()
+  await page.getByRole('button', { name: 'Save photo' }).click()
   await page.getByTestId('capture-result').waitFor({ timeout: 30000 })
   await shot('04-live-capture-result')
   await page.getByRole('button', { name: 'Done' }).click()
 
   // Tier 2 import with a PNG that has no EXIF: needs a manual date
-  await page.getByRole('button', { name: /I already moved in/ }).click()
+  await page.getByRole('button', { name: 'Import older photos', exact: true }).click()
   await page.locator('#retro-files').setInputFiles({ name: 'camera-roll.png', mimeType: 'image/png', buffer: PNG_1PX })
   await page.getByTestId('retro-draft').waitFor()
   await page.getByText('No capture date in this file').waitFor()
@@ -237,7 +237,7 @@ await run('dark-system', { width: 390, height: 844 }, async (page, shot) => {
   await page.getByTestId('launch-demo').waitFor()
   if (!(await isDark())) throw new Error('system dark preference was not applied')
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  if (bg !== 'rgb(12, 12, 13)') throw new Error(`dark page background was ${bg}`)
+  if (bg !== 'rgb(18, 18, 17)') throw new Error(`dark page background was ${bg}`)
   await shot('01-landing')
   await page.getByTestId('launch-demo').click()
   await page.getByTestId('documents-panel').waitFor()

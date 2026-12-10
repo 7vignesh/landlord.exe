@@ -1,3 +1,4 @@
+import { ActionError } from '@/components/ActionError'
 import { useState, type FormEvent } from 'react'
 import { Download, FileText, Loader2, Lock, Plus, Share2, Trash2 } from 'lucide-react'
 import { ToneBadge } from '@/components/badges'
@@ -105,7 +106,7 @@ export function DocumentsPanel({ intro }: { intro?: string }) {
 }
 
 function AddDocumentDialog({ onClose, defaultKind = 'deduction_statement' }: { onClose: () => void; defaultKind?: DocumentKind }) {
-  const { mutate, busy } = useWorkspace()
+  const { mutate, busy, clearError } = useWorkspace()
   const [file, setFile] = useState<File | null>(null)
   const [kind, setKind] = useState<DocumentKind>(defaultKind)
   const [date, setDate] = useState('')
@@ -113,9 +114,9 @@ function AddDocumentDialog({ onClose, defaultKind = 'deduction_statement' }: { o
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!file) return setError('Choose a file.')
+  async function submit(e?: FormEvent) {
+    e?.preventDefault()
+    if (!file) return setError('Choose a file first.')
     setSaving(true)
     setError(null)
     try {
@@ -123,8 +124,13 @@ function AddDocumentDialog({ onClose, defaultKind = 'deduction_statement' }: { o
       const prepared = await readDocument(file, kind)
       const out = await mutate((repo) => saveDocument({ repo, file, kind, prepared, documentDate: date || undefined, note: note.trim(), nowISO: new Date().toISOString() }))
       if (out.ok) onClose()
+      else {
+        // Shown here, in the dialog the person is looking at, instead of behind it.
+        setError(out.error)
+        clearError()
+      }
     } catch (err) {
-      setError(err instanceof UnsupportedDocumentError ? err.message : 'The document could not be saved.')
+      setError(err instanceof UnsupportedDocumentError ? err.message : err instanceof Error ? err.message : 'The document could not be saved.')
     } finally {
       setSaving(false)
     }
@@ -146,7 +152,8 @@ function AddDocumentDialog({ onClose, defaultKind = 'deduction_statement' }: { o
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="doc-file">File (PDF or photo, up to 15 MB)</Label>
-            <Input id="doc-file" type="file" accept={DOCUMENT_ACCEPT} onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <Input id="doc-file" type="file" accept={DOCUMENT_ACCEPT} aria-describedby="doc-file-hint" className="h-auto py-2 file:mr-3 file:h-8 file:rounded-md file:bg-muted file:px-3" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setError(null) }} />
+            <p id="doc-file-hint" className="text-xs text-ink-3">PDF, JPEG, PNG, WebP or HEIC, up to 15 MB. The file is stored exactly as it is, never compressed.</p>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -158,10 +165,11 @@ function AddDocumentDialog({ onClose, defaultKind = 'deduction_statement' }: { o
               <Input id="doc-note" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Painter's invoice" />
             </div>
           </div>
-          {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}
+          <ActionError message={error} onRetry={file ? () => void submit() : undefined} />
+          {saving && <p role="status" className="text-xs text-ink-3">Fingerprinting and uploading…</p>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-            <Button type="submit" disabled={busy || saving || !file}>{saving && <Loader2 className="animate-spin" aria-hidden />} Save document</Button>
+            <Button type="submit" disabled={busy || saving || !file} aria-busy={saving || undefined}>{saving && <Loader2 className="animate-spin" aria-hidden />} Save document</Button>
           </DialogFooter>
         </form>
       </DialogContent>

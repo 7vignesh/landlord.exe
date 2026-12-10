@@ -52,8 +52,9 @@ export function WorkspaceProvider({
         await reload()
         return { ok: true, value }
       } catch (e) {
-        setError(message(e, 'Something went wrong'))
-        return { ok: false }
+        const text = message(e, 'Something went wrong')
+        setError(text)
+        return { ok: false, error: text }
       } finally {
         setBusy(false)
       }

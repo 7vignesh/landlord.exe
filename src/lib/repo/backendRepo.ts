@@ -50,19 +50,40 @@ export interface PropertySummary {
   leaseStart: string | null
   leaseEnd: string
   depositCents: number
+  /** Counts for the dashboard, from rows the user can already read (RLS). */
+  progress: { moveInPhotos: number; moveOutPhotos: number; documents: number; charges: number }
 }
 
 export async function listProperties(): Promise<PropertySummary[]> {
-  const rows = unwrap<Row[]>(await backend().from('workspaces').select('*').order('created_at', { ascending: false }), 'Could not load your properties')
-  return rows.map((r) => ({
-    id: r.id,
-    mode: r.mode ?? 'protect',
-    name: r.name,
-    addressLabel: r.address_label ?? '',
-    leaseStart: r.lease_start,
-    leaseEnd: r.lease_end,
-    depositCents: Number(r.deposit_cents),
-  }))
+  const b = backend()
+  const [ws, ev, cl] = await Promise.all([
+    b.from('workspaces').select('*').order('created_at', { ascending: false }),
+    b.from('evidence_items').select('workspace_id, kind, phase'),
+    b.from('claims').select('workspace_id'),
+  ])
+  const rows = unwrap<Row[]>(ws, 'Could not load your properties')
+  // Counts are a convenience: if they fail to load, the list still shows.
+  const evidence = ev.error ? [] : ((ev.data ?? []) as Row[])
+  const claims = cl.error ? [] : ((cl.data ?? []) as Row[])
+  return rows.map((r) => {
+    const mine = evidence.filter((e) => e.workspace_id === r.id)
+    const photos = mine.filter((e) => (e.kind ?? 'photo') === 'photo')
+    return {
+      id: r.id,
+      mode: r.mode ?? 'protect',
+      name: r.name,
+      addressLabel: r.address_label ?? '',
+      leaseStart: r.lease_start,
+      leaseEnd: r.lease_end,
+      depositCents: Number(r.deposit_cents),
+      progress: {
+        moveInPhotos: photos.filter((e) => e.phase === 'move_in').length,
+        moveOutPhotos: photos.filter((e) => e.phase === 'move_out').length,
+        documents: mine.length - photos.length,
+        charges: claims.filter((c) => c.workspace_id === r.id).length,
+      },
+    }
+  })
 }
 
 export async function createProperty(input: {

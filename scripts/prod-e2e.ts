@@ -290,7 +290,7 @@ await ui({ width: 1280, height: 800 }, 'desktop', async (page) => {
   check('[desktop] sign-in, and the session survives a reload', await visible(page.getByRole('heading', { name: 'My Properties' })))
 
   // Protect: a real browser capture from the production origin (CORS, signed length, staging, promotion).
-  await page.getByRole('link', { name: 'Moving in' }).click()
+  await page.getByTestId('start-protect').click()
   await page.getByLabel('Which place?').fill(`Prod UI flat ${stamp}`)
   await page.getByLabel('Move-in date').fill('2023-09-01')
   await page.getByLabel('Lease end or expected move-out').fill('2025-09-01')
@@ -298,10 +298,10 @@ await ui({ width: 1280, height: 800 }, 'desktop', async (page) => {
   await page.getByRole('button', { name: 'Start documenting' }).click()
   await page.waitForURL(/\/property\/[0-9a-f-]{36}\/baseline$/)
   const deep = page.url()
-  await page.getByRole('button', { name: /Live capture \(Tier 1\)/ }).click()
+  await page.getByRole('button', { name: 'Take a new photo', exact: true }).click()
   await page.locator('#live-file').setInputFiles(fixture('wall-baseline.jpg'))
   await page.getByLabel('What is shown (fixture)').fill('Living wall')
-  await page.getByRole('button', { name: /Hash, timestamp and save/ }).click()
+  await page.getByRole('button', { name: 'Save photo' }).click()
   await page.getByTestId('capture-result').waitFor({ timeout: 60_000 })
   const expected = sha(readFileSync(fixture('wall-baseline.jpg')))
   check('[desktop] live capture from the production origin is sealed and saved', (await page.getByTestId('capture-hash').innerText()).trim() === expected)
@@ -318,7 +318,7 @@ await ui({ width: 1280, height: 800 }, 'desktop', async (page) => {
   const landlord = await landlordCtx.newPage()
   await landlord.goto(link)
   await landlord.getByTestId('share-notice').waitFor({ timeout: 30_000 })
-  check('[desktop] landlord view opens without an account, no edit controls', (await landlord.getByRole('button', { name: /Add claim|Purge|Live capture|Create share link/ }).count()) === 0)
+  check('[desktop] landlord view opens without an account, no edit controls', (await landlord.getByRole('button', { name: /Add claim|Purge|Take a new photo|Create share link/ }).count()) === 0)
   await landlord.getByRole('button', { name: 'Acknowledge viewing this packet' }).click()
   check('[desktop] acknowledgement wording', await expectText(landlord, 'share-status-label', 'Receipt acknowledged through the link (identity not verified) (UTC)'))
   await landlordCtx.close()
@@ -329,7 +329,7 @@ await ui({ width: 1280, height: 800 }, 'desktop', async (page) => {
 
   // Dispute: no move-in photos, a private document, a charge, export, independent verification.
   await page.goto('/properties')
-  await page.getByRole('link', { name: 'Review deductions' }).click()
+  await page.getByTestId('start-dispute').click()
   await page.getByLabel('Which place?').fill(`Prod UI dispute ${stamp}`)
   await page.getByLabel(/Security deposit paid/).fill('50000')
   await page.getByLabel('Move-out date').fill('2025-08-31')

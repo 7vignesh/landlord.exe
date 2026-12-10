@@ -4,21 +4,33 @@ import { cn } from '@/lib/utils'
 import type { WorkspaceView } from '@/lib/repo'
 import { stepCompletion, stepsFor } from '@/lib/workspaceSteps'
 
-/** The four-step workspace progress bar. Each step is a link; on phones the strip scrolls inside itself. */
+/**
+ * Workspace stages. One list in the DOM, laid out two ways:
+ *  - phones and tablets: a full-width row of equal tabs (number above a short label), so every stage is visible
+ *    and nothing is cut off at 320px;
+ *  - desktop (lg): a vertical list in the sidebar with the full labels.
+ * Each tab's accessible name is the full stage name, plus "(done)" when its work is complete.
+ */
 export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
   const done = stepCompletion(ws)
   const steps = stepsFor(ws.mode)
   return (
     <nav aria-label="Property sections" className="print:hidden">
-      <ol className="scroll-strip -mx-4 flex snap-x scroll-px-4 gap-1 overflow-x-auto px-4 py-1 sm:mx-0 sm:scroll-px-0 sm:px-0">
+      <ol
+        className="grid gap-1 rounded-2xl border border-hairline bg-sheet p-1 lg:grid-cols-1! lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
+        style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+      >
         {steps.map((step, i) => (
-          <li key={step.to} className="flex shrink-0 snap-start items-center gap-1">
+          <li key={step.to} className="min-w-0">
             <NavLink
               to={step.to}
+              aria-label={`${step.label}${done[step.to] ? ' (done)' : ''}`}
               className={({ isActive }) =>
                 cn(
-                  'group relative flex h-11 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ease-out',
-                  isActive ? 'bg-sheet text-ink ring-1 ring-hairline' : 'text-ink-3 hover:bg-muted hover:text-ink',
+                  'group flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-semibold transition-colors duration-150',
+                  'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                  'lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-left lg:text-sm',
+                  isActive ? 'bg-ink text-paper lg:bg-sheet lg:text-ink lg:ring-1 lg:ring-hairline' : 'text-ink-3 hover:bg-muted hover:text-ink',
                 )
               }
             >
@@ -26,20 +38,18 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
                 <>
                   <span
                     className={cn(
-                      'figure grid size-6 place-items-center rounded-full border text-[11px] font-medium transition-colors duration-150',
-                      isActive ? 'border-signal bg-signal text-white' : done[step.to] ? 'border-ink bg-ink text-paper' : 'border-hairline bg-sheet text-ink-3',
+                      'figure grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-medium',
+                      isActive ? 'bg-lime text-on-lime' : done[step.to] ? 'bg-ink text-paper' : 'border border-strong text-ink-3',
                     )}
                     aria-hidden
                   >
                     {done[step.to] && !isActive ? <Check className="size-3.5" /> : String(i + 1).padStart(2, '0')}
                   </span>
-                  {step.label}
-                  {done[step.to] && <span className="sr-only"> (done)</span>}
-                  {isActive && <span className="absolute inset-x-2.5 -bottom-[7px] h-0.5 rounded-full bg-signal" aria-hidden />}
+                  <span className="max-w-full text-[11px] leading-tight break-words min-[360px]:text-xs lg:hidden" aria-hidden>{step.short}</span>
+                  <span className="hidden lg:inline" aria-hidden>{step.label}</span>
                 </>
               )}
             </NavLink>
-            {i < steps.length - 1 && <span className="h-px w-4 shrink-0 bg-hairline sm:w-6" aria-hidden />}
           </li>
         ))}
       </ol>

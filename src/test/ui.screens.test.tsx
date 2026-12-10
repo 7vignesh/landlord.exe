@@ -89,7 +89,7 @@ describe('baseline screen', () => {
 
   it('opens the Tier 2 import dialog with the honest warning', async () => {
     renderApp(`${DEMO}/baseline`)
-    await userEvent.click(await screen.findByRole('button', { name: /I already moved in/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Import older photos' }))
     expect(await screen.findByText(/These photos are labelled/)).toBeTruthy()
     expect(screen.getByText(/WhatsApp and many messaging apps strip EXIF/)).toBeTruthy()
   })

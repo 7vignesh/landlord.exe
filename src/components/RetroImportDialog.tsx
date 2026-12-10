@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { History, ImagePlus, Loader2, TriangleAlert, X } from 'lucide-react'
+import { ActionError } from '@/components/ActionError'
 import { ToneBadge } from '@/components/badges'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -17,7 +18,7 @@ type Draft = RetroDraft & { previewUrl: string; tagText: string }
 
 /** Tier 2: "I already moved in". Bulk import that keeps each photo's own EXIF date and says it is self-reported. */
 export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open: boolean; onOpenChange: (o: boolean) => void; defaultRoomId: string }) {
-  const { ws, mutate } = useWorkspace()
+  const { ws, mutate, clearError } = useWorkspace()
   const nowISO = useNow()
   const input = useRef<HTMLInputElement>(null)
   const [drafts, setDrafts] = useState<Draft[]>([])
@@ -25,6 +26,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
   const [reading, setReading] = useState(false)
   const [importing, setImporting] = useState(false)
   const [done, setDone] = useState<number | null>(null)
+  const [importError, setImportError] = useState<string | null>(null)
   // Preview URLs are created when a file is read and revoked when it leaves the list or the dialog unmounts.
   const urls = useRef(new Set<string>())
 
@@ -46,6 +48,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
     setDrafts([])
     setProblems([])
     setDone(null)
+    setImportError(null)
     if (input.current) input.current.value = ''
   }
 
@@ -82,23 +85,34 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
 
   async function runImport() {
     setImporting(true)
+    setImportError(null)
+    const finished = new Set<string>()
     const out = await mutate(async (repo) => {
       let saved = 0
       for (const draft of drafts) {
         if (await saveRetroImport({ repo, draft: { ...draft, tags: parseTags(draft.tagText) }, leaseStartISO: ws.lease.startISO, nowISO })) saved++
+        finished.add(draft.id)
       }
       return saved
     })
     setImporting(false)
     if (out.ok) setDone(out.value)
+    else {
+      // Photos already handled leave the list, so "Try again" does not import them twice.
+      drafts.filter((d) => finished.has(d.id)).forEach((d) => revoke(d.previewUrl))
+      setDrafts((list) => list.filter((d) => !finished.has(d.id)))
+      // Shown in this dialog, next to the button that failed, rather than behind it on the page.
+      setImportError(finished.size > 0 ? `${out.error} (${finished.size} photo${finished.size === 1 ? ' was' : 's were'} processed before the error and removed from this list.)` : out.error)
+      clearError()
+    }
   }
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onOpenChange(o) }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <p className="figure text-[11px] text-amber-900">Tier 2 · retroactive</p>
-          <DialogTitle className="text-lg font-bold tracking-[-0.02em]">I already moved in: import photos</DialogTitle>
+          <p className="figure text-[11px] text-amber-900">Self-reported date</p>
+          <DialogTitle className="text-lg font-bold tracking-[-0.02em]">Import older photos</DialogTitle>
           <DialogDescription className="text-ink-3">Pick photos from your camera roll or downloads. Each keeps the date from its own EXIF metadata.</DialogDescription>
         </DialogHeader>
 
@@ -112,7 +126,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
 
         {done !== null ? (
           <div className="grid gap-3" data-testid="import-result">
-            <p className="text-sm text-ink">Imported <span className="figure">{done}</span> photo{done === 1 ? '' : 's'} as Tier 2 evidence.</p>
+            <p className="text-sm text-ink">Imported <span className="figure">{done}</span> photo{done === 1 ? '' : 's'} as self-reported evidence.</p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={reset}>Import more</Button>
               <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
@@ -175,6 +189,8 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
                 )
               })}
             </ul>
+
+            <ActionError message={importError} onRetry={drafts.length > 0 ? () => void runImport() : undefined} />
 
             <DialogFooter>
               {missingDates > 0 && <p className="mr-auto self-center text-xs text-amber-900"><span className="figure">{missingDates}</span> photo{missingDates === 1 ? ' needs' : 's need'} a date.</p>}

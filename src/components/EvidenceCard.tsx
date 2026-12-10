@@ -32,11 +32,11 @@ export function EvidenceCard({ item, title }: { item: EvidenceView; title?: stri
           <h3 className="line-clamp-2 min-w-0 text-sm leading-snug font-semibold break-words">{label}</h3>
           {confirming ? (
             <div className="flex shrink-0 gap-1">
-              <Button type="button" size="xs" variant="destructive" disabled={busy} onClick={() => void mutate((r) => r.removeEvidence(item.id))}>Remove</Button>
-              <Button type="button" size="xs" variant="outline" onClick={() => setConfirming(false)}>Keep</Button>
+              <Button type="button" size="xs" variant="destructive" className="h-11 px-3 sm:h-6 sm:px-2" disabled={busy} onClick={() => void mutate((r) => r.removeEvidence(item.id))}>Remove</Button>
+              <Button type="button" size="xs" variant="outline" className="h-11 px-3 sm:h-6 sm:px-2" onClick={() => setConfirming(false)}>Keep</Button>
             </div>
           ) : (
-            <Button type="button" size="icon-sm" variant="ghost" className="-mt-1 -mr-1 text-ink-3" aria-label={`Remove photo: ${item.note || 'untitled'}`} onClick={() => setConfirming(true)}>
+            <Button type="button" size="icon-sm" variant="ghost" className="-mt-1 -mr-1 size-11 text-ink-3 sm:size-7" aria-label={`Remove photo: ${item.note || 'untitled'}`} onClick={() => setConfirming(true)}>
               <Trash2 aria-hidden />
             </Button>
           )}
@@ -62,8 +62,8 @@ export function EvidenceCard({ item, title }: { item: EvidenceView; title?: stri
         </dl>
 
         <details className="group/details mt-auto text-xs">
-          <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-ink select-none [&::-webkit-details-marker]:hidden">
-            <ChevronDown className="size-3.5 transition-transform duration-150 group-open/details:rotate-180" aria-hidden /> Proof details
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-6 text-ink select-none [&::-webkit-details-marker]:hidden">
+            <ChevronDown className="size-3.5 transition-transform duration-150 group-open/details:rotate-180 motion-reduce:transition-none" aria-hidden /> Technical details
           </summary>
           <div className="mt-2 rounded-lg border border-hairline bg-paper p-2.5"><ProofLines item={item} /></div>
         </details>
