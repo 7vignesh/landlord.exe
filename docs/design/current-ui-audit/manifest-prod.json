@@ -1,0 +1,549 @@
+{
+  "capturedAt": "2026-12-10T12:10:27.095Z",
+  "site": "https://handoverproof.amplify.app",
+  "shots": [
+    {
+      "file": "desktop/light/landing-full.png",
+      "name": "landing-full",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/landing-above-fold.png",
+      "name": "landing-above-fold",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/nav-header.png",
+      "name": "nav-header",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/verify-landing.png",
+      "name": "verify-landing",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/verify-result-demonstration.png",
+      "name": "verify-result-demonstration",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/verify-result-tampered.png",
+      "name": "verify-result-tampered",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-entry-baseline.png",
+      "name": "demo-entry-baseline",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-audit-deductions.png",
+      "name": "demo-audit-deductions",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-report-settlement.png",
+      "name": "demo-report-settlement",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-baseline-bathroom-tier2.png",
+      "name": "demo-baseline-bathroom-tier2",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-evidence-card-proof-details.png",
+      "name": "demo-evidence-card-proof-details",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-moveout.png",
+      "name": "demo-moveout",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-compare-before-after-slider.png",
+      "name": "demo-compare-before-after-slider",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-compare-ghost-overlay.png",
+      "name": "demo-compare-ghost-overlay",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-compare-side-by-side.png",
+      "name": "demo-compare-side-by-side",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-ghost-capture-dialog.png",
+      "name": "demo-ghost-capture-dialog",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-missing-invoice-itemization-dialog.png",
+      "name": "demo-missing-invoice-itemization-dialog",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-claim-card-breakdown.png",
+      "name": "demo-claim-card-breakdown",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-privacy-purge-dialog.png",
+      "name": "demo-privacy-purge-dialog",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/demo-report-export-and-share-panel.png",
+      "name": "demo-report-export-and-share-panel",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/signin.png",
+      "name": "signin",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/signin-after-protected-route-redirect.png",
+      "name": "signin-after-protected-route-redirect",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/error-share-link-invalid.png",
+      "name": "error-share-link-invalid",
+      "route": "/share/:token",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/light/error-unknown-route-production-cdn-404.png",
+      "name": "error-unknown-route-production-cdn-404",
+      "route": "/this-page-does-not-exist",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/landing-full.png",
+      "name": "landing-full",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/landing-above-fold.png",
+      "name": "landing-above-fold",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/nav-header.png",
+      "name": "nav-header",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/verify-landing.png",
+      "name": "verify-landing",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/verify-result-demonstration.png",
+      "name": "verify-result-demonstration",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/verify-result-tampered.png",
+      "name": "verify-result-tampered",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/demo-entry-baseline.png",
+      "name": "demo-entry-baseline",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/demo-audit-deductions.png",
+      "name": "demo-audit-deductions",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "desktop/dark/demo-report-settlement.png",
+      "name": "demo-report-settlement",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/landing-full.png",
+      "name": "landing-full",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/landing-above-fold.png",
+      "name": "landing-above-fold",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/nav-header.png",
+      "name": "nav-header",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/verify-landing.png",
+      "name": "verify-landing",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/verify-result-demonstration.png",
+      "name": "verify-result-demonstration",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/verify-result-tampered.png",
+      "name": "verify-result-tampered",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-entry-baseline.png",
+      "name": "demo-entry-baseline",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-audit-deductions.png",
+      "name": "demo-audit-deductions",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-report-settlement.png",
+      "name": "demo-report-settlement",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-baseline-bathroom-tier2.png",
+      "name": "demo-baseline-bathroom-tier2",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-evidence-card-proof-details.png",
+      "name": "demo-evidence-card-proof-details",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-moveout.png",
+      "name": "demo-moveout",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-compare-before-after-slider.png",
+      "name": "demo-compare-before-after-slider",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-compare-ghost-overlay.png",
+      "name": "demo-compare-ghost-overlay",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-compare-side-by-side.png",
+      "name": "demo-compare-side-by-side",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-ghost-capture-dialog.png",
+      "name": "demo-ghost-capture-dialog",
+      "route": "/property/demo-unit-4b/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-missing-invoice-itemization-dialog.png",
+      "name": "demo-missing-invoice-itemization-dialog",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-claim-card-breakdown.png",
+      "name": "demo-claim-card-breakdown",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-privacy-purge-dialog.png",
+      "name": "demo-privacy-purge-dialog",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/demo-report-export-and-share-panel.png",
+      "name": "demo-report-export-and-share-panel",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/signin.png",
+      "name": "signin",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/signin-after-protected-route-redirect.png",
+      "name": "signin-after-protected-route-redirect",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/error-share-link-invalid.png",
+      "name": "error-share-link-invalid",
+      "route": "/share/:token",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/light/error-unknown-route-production-cdn-404.png",
+      "name": "error-unknown-route-production-cdn-404",
+      "route": "/this-page-does-not-exist",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/landing-full.png",
+      "name": "landing-full",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/landing-above-fold.png",
+      "name": "landing-above-fold",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/nav-header.png",
+      "name": "nav-header",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/verify-landing.png",
+      "name": "verify-landing",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/verify-result-demonstration.png",
+      "name": "verify-result-demonstration",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/verify-result-tampered.png",
+      "name": "verify-result-tampered",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/demo-entry-baseline.png",
+      "name": "demo-entry-baseline",
+      "route": "/property/demo-unit-4b/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/demo-audit-deductions.png",
+      "name": "demo-audit-deductions",
+      "route": "/property/demo-unit-4b/audit",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    },
+    {
+      "file": "mobile/dark/demo-report-settlement.png",
+      "name": "demo-report-settlement",
+      "route": "/property/demo-unit-4b/report",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "production"
+    }
+  ],
+  "missed": [
+    {
+      "name": "demo-evidence-documents",
+      "viewport": "desktop",
+      "theme": "light",
+      "reason": "locator.click: Timeout 30000ms exceeded."
+    },
+    {
+      "name": "demo-evidence-documents",
+      "viewport": "mobile",
+      "theme": "light",
+      "reason": "locator.click: Timeout 30000ms exceeded."
+    }
+  ],
+  "testUsers": []
+}

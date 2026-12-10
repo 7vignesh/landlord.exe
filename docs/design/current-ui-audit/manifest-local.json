@@ -1,0 +1,781 @@
+{
+  "capturedAt": "2026-12-10T12:21:00.356Z",
+  "site": "http://localhost:5173",
+  "shots": [
+    {
+      "file": "desktop/light/signup.png",
+      "name": "signup",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/error-signin-wrong-password.png",
+      "name": "error-signin-wrong-password",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/properties-empty.png",
+      "name": "properties-empty",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/loading-properties.png",
+      "name": "loading-properties",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/start-protect-new-property.png",
+      "name": "start-protect-new-property",
+      "route": "/start/protect",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/error-start-protect-validation.png",
+      "name": "error-start-protect-validation",
+      "route": "/start/protect",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-baseline-empty.png",
+      "name": "protect-baseline-empty",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-live-capture-dialog.png",
+      "name": "protect-live-capture-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-live-capture-result-hash-chain.png",
+      "name": "protect-live-capture-result-hash-chain",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-retroactive-import-dialog.png",
+      "name": "protect-retroactive-import-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-baseline-populated.png",
+      "name": "protect-baseline-populated",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/protect-moveout-before-capture.png",
+      "name": "protect-moveout-before-capture",
+      "route": "/property/:id/move-out",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/evidence-documents-empty-protect-movein.png",
+      "name": "evidence-documents-empty-protect-movein",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/evidence-document-upload-dialog.png",
+      "name": "evidence-document-upload-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/evidence-documents-with-private-document.png",
+      "name": "evidence-documents-with-private-document",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/error-document-upload-server-error.png",
+      "name": "error-document-upload-server-error",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/audit-empty.png",
+      "name": "audit-empty",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/audit-deduction-entry-dialog.png",
+      "name": "audit-deduction-entry-dialog",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/audit-populated-refund-range-and-statuses.png",
+      "name": "audit-populated-refund-range-and-statuses",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/report-settlement-signed-in.png",
+      "name": "report-settlement-signed-in",
+      "route": "/property/:id/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/share-link-management-created.png",
+      "name": "share-link-management-created",
+      "route": "/property/:id/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/landlord-shared-report.png",
+      "name": "landlord-shared-report",
+      "route": "/share/:token",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/landlord-shared-report-acknowledged.png",
+      "name": "landlord-shared-report-acknowledged",
+      "route": "/share/:token",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/share-link-revoke-confirm.png",
+      "name": "share-link-revoke-confirm",
+      "route": "/property/:id/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/privacy-purge-dialog-armed.png",
+      "name": "privacy-purge-dialog-armed",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/properties-populated.png",
+      "name": "properties-populated",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/start-dispute-new-dispute.png",
+      "name": "start-dispute-new-dispute",
+      "route": "/start/dispute",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/dispute-audit-no-baseline-pending-invoice.png",
+      "name": "dispute-audit-no-baseline-pending-invoice",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/dispute-report-export-unanchored.png",
+      "name": "dispute-report-export-unanchored",
+      "route": "/property/:id/report",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/light/verify-result-unanchored-own-export.png",
+      "name": "verify-result-unanchored-own-export",
+      "route": "/verify",
+      "viewport": "desktop",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/signup.png",
+      "name": "signup",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/error-signin-wrong-password.png",
+      "name": "error-signin-wrong-password",
+      "route": "/signin",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/properties-empty.png",
+      "name": "properties-empty",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/loading-properties.png",
+      "name": "loading-properties",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/start-protect-new-property.png",
+      "name": "start-protect-new-property",
+      "route": "/start/protect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/error-start-protect-validation.png",
+      "name": "error-start-protect-validation",
+      "route": "/start/protect",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/protect-baseline-empty.png",
+      "name": "protect-baseline-empty",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/protect-live-capture-dialog.png",
+      "name": "protect-live-capture-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/protect-live-capture-result-hash-chain.png",
+      "name": "protect-live-capture-result-hash-chain",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/protect-retroactive-import-dialog.png",
+      "name": "protect-retroactive-import-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/protect-baseline-populated.png",
+      "name": "protect-baseline-populated",
+      "route": "/property/:id/baseline",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/audit-empty.png",
+      "name": "audit-empty",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/audit-deduction-entry-dialog.png",
+      "name": "audit-deduction-entry-dialog",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/audit-populated-refund-range-and-statuses.png",
+      "name": "audit-populated-refund-range-and-statuses",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/report-settlement-signed-in.png",
+      "name": "report-settlement-signed-in",
+      "route": "/property/:id/report",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/properties-populated.png",
+      "name": "properties-populated",
+      "route": "/properties",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/start-dispute-new-dispute.png",
+      "name": "start-dispute-new-dispute",
+      "route": "/start/dispute",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "desktop/dark/dispute-audit-no-baseline-pending-invoice.png",
+      "name": "dispute-audit-no-baseline-pending-invoice",
+      "route": "/property/:id/audit",
+      "viewport": "desktop",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/signup.png",
+      "name": "signup",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/error-signin-wrong-password.png",
+      "name": "error-signin-wrong-password",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/properties-empty.png",
+      "name": "properties-empty",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/loading-properties.png",
+      "name": "loading-properties",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/start-protect-new-property.png",
+      "name": "start-protect-new-property",
+      "route": "/start/protect",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/error-start-protect-validation.png",
+      "name": "error-start-protect-validation",
+      "route": "/start/protect",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-baseline-empty.png",
+      "name": "protect-baseline-empty",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-live-capture-dialog.png",
+      "name": "protect-live-capture-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-live-capture-result-hash-chain.png",
+      "name": "protect-live-capture-result-hash-chain",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-retroactive-import-dialog.png",
+      "name": "protect-retroactive-import-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-baseline-populated.png",
+      "name": "protect-baseline-populated",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/protect-moveout-before-capture.png",
+      "name": "protect-moveout-before-capture",
+      "route": "/property/:id/move-out",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/evidence-documents-empty-protect-movein.png",
+      "name": "evidence-documents-empty-protect-movein",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/evidence-document-upload-dialog.png",
+      "name": "evidence-document-upload-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/evidence-documents-with-private-document.png",
+      "name": "evidence-documents-with-private-document",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/error-document-upload-server-error.png",
+      "name": "error-document-upload-server-error",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/audit-empty.png",
+      "name": "audit-empty",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/audit-deduction-entry-dialog.png",
+      "name": "audit-deduction-entry-dialog",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/audit-populated-refund-range-and-statuses.png",
+      "name": "audit-populated-refund-range-and-statuses",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/report-settlement-signed-in.png",
+      "name": "report-settlement-signed-in",
+      "route": "/property/:id/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/share-link-management-created.png",
+      "name": "share-link-management-created",
+      "route": "/property/:id/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/landlord-shared-report.png",
+      "name": "landlord-shared-report",
+      "route": "/share/:token",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/landlord-shared-report-acknowledged.png",
+      "name": "landlord-shared-report-acknowledged",
+      "route": "/share/:token",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/share-link-revoke-confirm.png",
+      "name": "share-link-revoke-confirm",
+      "route": "/property/:id/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/privacy-purge-dialog-armed.png",
+      "name": "privacy-purge-dialog-armed",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/properties-populated.png",
+      "name": "properties-populated",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/start-dispute-new-dispute.png",
+      "name": "start-dispute-new-dispute",
+      "route": "/start/dispute",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/dispute-audit-no-baseline-pending-invoice.png",
+      "name": "dispute-audit-no-baseline-pending-invoice",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/dispute-report-export-unanchored.png",
+      "name": "dispute-report-export-unanchored",
+      "route": "/property/:id/report",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/light/verify-result-unanchored-own-export.png",
+      "name": "verify-result-unanchored-own-export",
+      "route": "/verify",
+      "viewport": "mobile",
+      "theme": "light",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/signup.png",
+      "name": "signup",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/error-signin-wrong-password.png",
+      "name": "error-signin-wrong-password",
+      "route": "/signin",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/properties-empty.png",
+      "name": "properties-empty",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/loading-properties.png",
+      "name": "loading-properties",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/start-protect-new-property.png",
+      "name": "start-protect-new-property",
+      "route": "/start/protect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/error-start-protect-validation.png",
+      "name": "error-start-protect-validation",
+      "route": "/start/protect",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/protect-baseline-empty.png",
+      "name": "protect-baseline-empty",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/protect-live-capture-dialog.png",
+      "name": "protect-live-capture-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/protect-live-capture-result-hash-chain.png",
+      "name": "protect-live-capture-result-hash-chain",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/protect-retroactive-import-dialog.png",
+      "name": "protect-retroactive-import-dialog",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/protect-baseline-populated.png",
+      "name": "protect-baseline-populated",
+      "route": "/property/:id/baseline",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/audit-empty.png",
+      "name": "audit-empty",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/audit-deduction-entry-dialog.png",
+      "name": "audit-deduction-entry-dialog",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/audit-populated-refund-range-and-statuses.png",
+      "name": "audit-populated-refund-range-and-statuses",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/report-settlement-signed-in.png",
+      "name": "report-settlement-signed-in",
+      "route": "/property/:id/report",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/properties-populated.png",
+      "name": "properties-populated",
+      "route": "/properties",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/start-dispute-new-dispute.png",
+      "name": "start-dispute-new-dispute",
+      "route": "/start/dispute",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    },
+    {
+      "file": "mobile/dark/dispute-audit-no-baseline-pending-invoice.png",
+      "name": "dispute-audit-no-baseline-pending-invoice",
+      "route": "/property/:id/audit",
+      "viewport": "mobile",
+      "theme": "dark",
+      "source": "local (synthetic data)"
+    }
+  ],
+  "missed": [],
+  "testUsers": [
+    "2a073798",
+    "76d44fdc",
+    "5714418b",
+    "c23ceea7"
+  ]
+}
