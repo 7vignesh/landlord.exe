@@ -7,7 +7,8 @@ import { attachGuards, expectNoHorizontalOverflow, fixture, registerUser, unique
  * Synthetic data only. Runs once (desktop project) to keep the run short; each test sets its own viewport.
  */
 const PASSWORD = 'E2e-Correct-Horse-42'
-const shots = 'docs/design/landlord-exe-redesign/polish'
+// Screenshots go to the ignored Playwright output folder, so test runs never modify the committed design inventory.
+const shots = 'test-results/signed-in-widths'
 
 for (const width of [320, 768, 1024]) {
   test(`signed in at ${width}px: dashboard, start, capture, deductions, report, purge`, async ({ page }, info) => {
