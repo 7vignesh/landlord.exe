@@ -2,6 +2,8 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vitest/config'
+import type { Plugin } from 'vite'
+import { buildCsp, injectCsp, inlineBlocks } from './scripts/csp.ts'
 
 // Leave server.port unset: `aws amplifygen3 local run` assigns it and trusts that origin.
 /**
@@ -20,8 +22,32 @@ function requireBackendForAccountBuild(command: string, isSsrBuild: boolean | un
   }
 }
 
+/** Production builds only: adds the Content Security Policy meta tag (scripts/csp.ts). Dev keeps Vite's HMR. */
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'landlord-exe:csp',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        if (process.env.CLEARDEPOSIT_DEMO_ONLY === '1' && !process.env.AMPLIFY_BACKEND_URL) return html
+        const { scripts, styles } = inlineBlocks(html)
+        const policy = buildCsp({
+          backendUrl: process.env.AMPLIFY_BACKEND_URL ?? '',
+          bucket: process.env.BUCKET_NAME,
+          bucketRegion: process.env.BUCKET_REGION,
+          s3Endpoint: process.env.S3_ENDPOINT,
+          inlineScripts: scripts,
+          inlineStyles: styles,
+        })
+        return injectCsp(html, policy)
+      },
+    },
+  }
+}
+
 export default defineConfig(({ command, isSsrBuild }) => (requireBackendForAccountBuild(command, isSsrBuild), {
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), ...(isSsrBuild ? [] : [contentSecurityPolicy()])],
   resolve: {
     alias: [
       { find: '@', replacement: path.resolve(import.meta.dirname, 'src') },
@@ -53,7 +79,7 @@ export default defineConfig(({ command, isSsrBuild }) => (requireBackendForAccou
   build: isSsrBuild ? { copyPublicDir: false, rollupOptions: { output: { inlineDynamicImports: true } } } : undefined,
   test: {
     environment: 'node',
-    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}', 'server/**/*.test.ts', 'scripts/**/*.test.ts'],
     setupFiles: ['./src/test/setup.ts'],
   },
 }))

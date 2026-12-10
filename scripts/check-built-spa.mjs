@@ -1,7 +1,7 @@
 // Checks the BUILT frontend (dist/ and the adapter's .amplify manifest), not the API:
 //  - the SPA bundle contains the backend URL and publishable key it was built for (or is an explicit demo-only build);
 //  - every client-side route has a rewrite to index.html, so deep links do not 404 on the CDN;
-//  - index.html loads only local scripts.
+//  - index.html loads only local scripts, and carries the Content Security Policy (scripts/csp.ts) with no unsafe directives.
 //   node scripts/check-built-spa.mjs [expectedBackendUrl]
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,6 +22,15 @@ if (!demoOnly) {
 }
 const html = readFileSync(join(root, 'dist', 'index.html'), 'utf8')
 for (const m of html.matchAll(/<script[^>]*src="([^"]+)"/g)) if (/^https?:/.test(m[1])) problems.push(`index.html loads a remote script ${m[1]}`)
+if (!demoOnly) {
+  const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1]
+  if (!csp) problems.push('index.html has no Content-Security-Policy meta tag')
+  else {
+    if (/unsafe-inline|unsafe-eval|\*/.test(csp)) problems.push('the Content-Security-Policy has an unsafe directive or a wildcard')
+    if (expected && !csp.includes(new URL(expected).origin)) problems.push('the Content-Security-Policy does not allow the backend origin')
+    if (html.indexOf('Content-Security-Policy') > html.indexOf('<script')) problems.push('the Content-Security-Policy meta tag is not before the first script')
+  }
+}
 
 const manifestPath = join(root, '.amplify', 'deployment-manifest.json')
 if (existsSync(manifestPath)) {
