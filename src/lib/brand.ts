@@ -1,6 +1,9 @@
 /** Product name and copy. Change branding here only. */
-export const APP_NAME = 'ClearDeposit'
-export const APP_TAGLINE = 'Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.'
-export const APP_DESCRIPTOR = 'Tenant-first deposit evidence'
-/** Prefix of the short proof IDs printed next to each photo (kept stable so existing reports stay comparable). */
+export const APP_NAME = 'landlord.exe'
+/** The name split for the wordmark: the `.exe` gets its own treatment. */
+export const APP_NAME_PARTS = { base: 'landlord', ext: '.exe' } as const
+export const APP_TAGLINE = "Let's debug your deposit."
+export const APP_SECONDARY_TAGLINE = 'Evidence over excuses.'
+export const APP_DESCRIPTOR = 'Rental evidence and deposit reconciliation'
+/** Prefix of the short proof IDs printed next to each photo (kept from ClearDeposit so existing reports stay comparable). */
 export const PROOF_ID_PREFIX = 'HP'

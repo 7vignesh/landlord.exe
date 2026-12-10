@@ -49,8 +49,8 @@ test.describe('1 · Zero-login judge demo (Unit 4B)', () => {
 
     await test.step(s('landing'), async () => {
       await page.goto('/')
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.')
-      await expect(page.getByRole('link', { name: 'ClearDeposit' }).first()).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText("Your landlord's maths isn't mathing.")
+      await expect(page.getByRole('link', { name: 'landlord.exe home' }).first()).toBeVisible()
       await expectNoHorizontalOverflow(page, 'landing')
       await page.getByTestId('launch-demo').click()
       await expect(page).toHaveURL(/\/property\/demo-unit-4b\/baseline$/)

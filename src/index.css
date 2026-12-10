@@ -12,8 +12,9 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Warm Editorial Fintech + Cryptographic Ledger. See .kiro/steering/DESIGN.md.
- * Paper #FAFAFA, sheet #FFFFFF, ink #0E0E0E, hairline #E4E4E7, obsidian #18181B, signal #F04E23.
+ * landlord.exe: Rebellious Editorial Fintech with a receipt accent. See .kiro/steering/DESIGN.md.
+ * Charcoal #151515, electric lime #C5F84B, warm off-white #F5F4EF, white #FFFFFF.
+ * Lime is a FILL with charcoal text (14.7:1). Never lime text or thin lime lines on light surfaces (1.1:1).
  */
 @theme inline {
     --font-heading: var(--font-sans);
@@ -30,12 +31,21 @@
     --color-hairline: var(--hairline);
     --color-strong: var(--strong);
     --color-signal: var(--signal);
+    /* Brand accent. `lime` is a fill (always with `on-lime` text); `lime-ink` is the accent as text. */
+    --color-lime: #C5F84B;
+    --color-on-lime: #151515;
+    --color-lime-ink: var(--lime-ink);
+    --color-lime-wash: var(--lime-wash);
+    --color-field: var(--field);
     /* Fixed in both themes: the photo-inspection bezel and the text set on it. */
-    --color-obsidian: #18181B;
-    --color-snow: #FAFAFA;
+    --color-obsidian: #151515;
+    --color-snow: #F5F4EF;
 
     --default-transition-duration: 150ms;
-    --default-transition-timing-function: ease;
+    --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+    --shadow-receipt: 0 1px 0 rgb(21 21 21 / 0.04), 0 18px 40px -24px rgb(21 21 21 / 0.35);
+    --shadow-pop: 0 1px 2px rgb(21 21 21 / 0.06), 0 8px 24px -12px rgb(21 21 21 / 0.25);
 
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
@@ -79,97 +89,108 @@
 
 :root {
     color-scheme: light;
-    --paper: #FAFAFA;
+    /* Surfaces: warm off-white paper, white sheets, a slightly deeper desk behind printable documents. */
+    --paper: #F5F4EF;
     --sheet: #FFFFFF;
-    --desk: #F4F4F5;
-    --ink: #0E0E0E;
-    --ink-2: #3F3F46;
-    --ink-3: #52525B;
-    --hairline: #E4E4E7;
-    --strong: #D4D4D8;
-    --signal: #F04E23;
+    --desk: #EBE9E1;
+    /* Text: charcoal ink. ink-3 is 6.3:1 on paper (AA for body text). */
+    --ink: #151515;
+    --ink-2: #3D3C38;
+    --ink-3: #5C5A53;
+    /* Borders: hairline is decorative; field (3.1:1) outlines inputs and controls that need a visible edge. */
+    --hairline: #DEDBD1;
+    --strong: #B9B5A8;
+    --field: #8E8A7D;
+    /* Signal: lime, used only as a fill or on dark surfaces (photo stage). */
+    --signal: #C5F84B;
+    --lime-ink: #3F6212;
+    --lime-wash: #EEFBD0;
 
-    --background: #FAFAFA;
-    --foreground: #0E0E0E;
+    --background: #F5F4EF;
+    --foreground: #151515;
     --card: #FFFFFF;
-    --card-foreground: #0E0E0E;
+    --card-foreground: #151515;
     --popover: #FFFFFF;
-    --popover-foreground: #0E0E0E;
-    --primary: #18181B;
-    --primary-foreground: #FAFAFA;
-    --secondary: #F4F4F5;
-    --secondary-foreground: #18181B;
-    --muted: #F4F4F5;
-    --muted-foreground: #52525B;
-    --accent: #F4F4F5;
-    --accent-foreground: #18181B;
+    --popover-foreground: #151515;
+    --primary: #151515;
+    --primary-foreground: #FFFFFF;
+    --secondary: #ECEAE3;
+    --secondary-foreground: #151515;
+    --muted: #ECEAE3;
+    --muted-foreground: #5C5A53;
+    --accent: #ECEAE3;
+    --accent-foreground: #151515;
     --destructive: #BE123C;
-    --border: #E4E4E7;
-    --input: #E4E4E7;
-    --ring: #71717A;
-    --chart-1: #059669;
-    --chart-2: #D97706;
-    --chart-3: #E11D48;
-    --chart-4: #52525B;
-    --chart-5: #18181B;
+    --border: #DEDBD1;
+    --input: #8E8A7D;
+    /* Focus: charcoal ring on light surfaces (lime would be invisible). */
+    --ring: #151515;
+    --chart-1: #047857;
+    --chart-2: #B45309;
+    --chart-3: #BE123C;
+    --chart-4: #5C5A53;
+    --chart-5: #151515;
     --radius: 0.5rem;
-    --sidebar: #FAFAFA;
-    --sidebar-foreground: #0E0E0E;
-    --sidebar-primary: #18181B;
-    --sidebar-primary-foreground: #FAFAFA;
-    --sidebar-accent: #F4F4F5;
-    --sidebar-accent-foreground: #18181B;
-    --sidebar-border: #E4E4E7;
-    --sidebar-ring: #71717A;
+    --sidebar: #F5F4EF;
+    --sidebar-foreground: #151515;
+    --sidebar-primary: #151515;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #ECEAE3;
+    --sidebar-accent-foreground: #151515;
+    --sidebar-border: #DEDBD1;
+    --sidebar-ring: #151515;
 }
 
 /*
- * Dark theme: warm graphite paper, raised sheets, light ink. Applied by the `dark` class on <html>
- * (see src/lib/theme.ts and the inline script in index.html). Screen only: print is always light.
+ * Dark theme: charcoal paper, raised sheets, off-white ink; lime becomes the primary action and the focus ring.
+ * Applied by the `dark` class on <html> (src/lib/theme.ts and the inline script in index.html). Screen only.
  */
 @media screen {
   .dark {
     color-scheme: dark;
-    --paper: #0C0C0D;
-    --sheet: #151517;
-    --desk: #050506;
-    --ink: #F4F4F5;
-    --ink-2: #D4D4D8;
-    --ink-3: #A1A1AA;
-    --hairline: #27272A;
-    --strong: #3F3F46;
-    --signal: #FF6A3D;
+    --paper: #121211;
+    --sheet: #1C1C1A;
+    --desk: #0A0A09;
+    --ink: #F2F1EC;
+    --ink-2: #D3D1C9;
+    --ink-3: #A8A59B;
+    --hairline: #2E2D29;
+    --strong: #45433E;
+    --field: #77746B;
+    --signal: #C5F84B;
+    --lime-ink: #C5F84B;
+    --lime-wash: #26301A;
 
-    --background: #0C0C0D;
-    --foreground: #F4F4F5;
-    --card: #151517;
-    --card-foreground: #F4F4F5;
-    --popover: #151517;
-    --popover-foreground: #F4F4F5;
-    --primary: #FAFAFA;
-    --primary-foreground: #18181B;
-    --secondary: #1E1E21;
-    --secondary-foreground: #F4F4F5;
-    --muted: #1E1E21;
-    --muted-foreground: #A1A1AA;
-    --accent: #1E1E21;
-    --accent-foreground: #F4F4F5;
+    --background: #121211;
+    --foreground: #F2F1EC;
+    --card: #1C1C1A;
+    --card-foreground: #F2F1EC;
+    --popover: #1C1C1A;
+    --popover-foreground: #F2F1EC;
+    --primary: #C5F84B;
+    --primary-foreground: #151515;
+    --secondary: #262623;
+    --secondary-foreground: #F2F1EC;
+    --muted: #262623;
+    --muted-foreground: #A8A59B;
+    --accent: #262623;
+    --accent-foreground: #F2F1EC;
     --destructive: #FB7185;
-    --border: #27272A;
-    --input: #27272A;
-    --ring: #A1A1AA;
-    --sidebar: #0C0C0D;
-    --sidebar-foreground: #F4F4F5;
-    --sidebar-primary: #FAFAFA;
-    --sidebar-primary-foreground: #18181B;
-    --sidebar-accent: #1E1E21;
-    --sidebar-accent-foreground: #F4F4F5;
-    --sidebar-border: #27272A;
-    --sidebar-ring: #A1A1AA;
+    --border: #2E2D29;
+    --input: #77746B;
+    --ring: #C5F84B;
+    --sidebar: #121211;
+    --sidebar-foreground: #F2F1EC;
+    --sidebar-primary: #C5F84B;
+    --sidebar-primary-foreground: #151515;
+    --sidebar-accent: #262623;
+    --sidebar-accent-foreground: #F2F1EC;
+    --sidebar-border: #2E2D29;
+    --sidebar-ring: #C5F84B;
 
     /*
-     * Status pills keep their meaning in the dark: tints (50–300) become deep washes and the text
-     * shades (700–950) become light. 400–600 are left alone, so they stay usable as solid fills.
+     * Status pills keep their meaning in the dark: tints (50-300) become deep washes and the text
+     * shades (700-950) become light. 400-600 are left alone, so they stay usable as solid fills.
      */
     --color-emerald-50: #062A1E;
     --color-emerald-100: #0A3A2A;
@@ -193,9 +214,12 @@
     --color-rose-300: #82243A;
     --color-rose-700: #FB7185;
     --color-rose-800: #FDA4AF;
+    --color-sky-50: #0A2233;
+    --color-sky-200: #12405E;
+    --color-sky-700: #7DD3FC;
+    --color-sky-800: #BAE6FD;
   }
 }
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -249,6 +273,29 @@
     border-radius: var(--radius-xl);
   }
 
+  /*
+   * Receipt: a white slip with a perforated (zig-zag) bottom edge. Used for money summaries only. The edge is a
+   * CSS mask, so the slip keeps its own background in both themes and prints cleanly.
+   */
+  .receipt {
+    background: var(--color-sheet);
+    border: 1px solid var(--color-hairline);
+    border-bottom: 0;
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    box-shadow: var(--shadow-receipt);
+    -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 100%;
+    mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 14px 100%;
+    padding-bottom: 10px;
+  }
+  /* Dashed rule between receipt sections. */
+  .receipt-rule { border-top: 1px dashed var(--color-strong); }
+  /* The .exe in the wordmark. */
+  .wordmark-ext { font-family: var(--font-mono); font-weight: 500; }
+
+  /* Entrance for result panels and the hero receipt. Disabled by prefers-reduced-motion below. */
+  .enter { animation: enter 320ms var(--ease-out) both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
   /* Hide the scrollbar on horizontal strips while keeping them scrollable. */
   .scroll-strip {
     scrollbar-width: none;
@@ -267,5 +314,6 @@
 @media print {
   @page { size: A4; margin: 14mm; }
   html, body { background: #fff !important; }
+  .receipt { -webkit-mask: none; mask: none; box-shadow: none; border-bottom: 1px solid #DEDBD1; border-radius: 8px; }
   .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
 }

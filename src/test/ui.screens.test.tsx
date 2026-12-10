@@ -10,9 +10,11 @@ afterEach(cleanup)
 describe('landing page (no login wall)', () => {
   it('shows the value proposition, the three entry points and the no-login demo', async () => {
     renderApp('/')
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.')
-    expect(screen.getByTestId('launch-demo').textContent).toContain('Launch Live Move-Out Demo (Unit 4B)')
-    expect(screen.getByRole('button', { name: /Sign In \/ My Properties/ })).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe("Your landlord's maths isn't mathing.")
+    expect(screen.getByTestId('launch-demo').textContent).toContain('Try the live demo')
+    expect(screen.getAllByRole('link', { name: /Document my rental/ }).every((l) => l.getAttribute('href') === '/start/protect')).toBe(true)
+    expect(screen.getAllByRole('link', { name: /Review my deductions/ }).every((l) => l.getAttribute('href') === '/start/dispute')).toBe(true)
+    expect(screen.getByRole('link', { name: 'Sign In' })).toBeTruthy()
     expect(screen.getByTestId('entry-protect').getAttribute('href')).toBe('/start/protect')
     expect(screen.getByTestId('entry-dispute').getAttribute('href')).toBe('/start/dispute')
     expect(screen.getByTestId('entry-verify').getAttribute('href')).toBe('/verify')
@@ -31,7 +33,8 @@ describe('landing page (no login wall)', () => {
 
   it('keeps Tier 1 and Tier 2 wording visibly different', () => {
     renderApp('/')
-    expect(screen.getAllByText('Live Capture (RFC 3161 timestamped)').length).toBeGreaterThan(0)
+    // Production has no time authority, so the landing page shows the label new captures actually get.
+    expect(screen.getAllByText('Live Capture (hash-chain)').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Retroactive / Self-Reported EXIF').length).toBeGreaterThan(0)
   })
 

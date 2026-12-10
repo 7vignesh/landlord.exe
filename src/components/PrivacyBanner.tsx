@@ -5,12 +5,12 @@ import { STORAGE_DISCLOSURE } from '@/lib/store/evidenceStore'
 const ACCOUNTS = [
   { icon: LockKeyhole, title: 'Encrypted at rest', body: 'Photos go to a private S3 bucket with SSE-S3 (AES-256) encryption. Storage rejects any upload whose bytes do not match the SHA-256 sealed in your browser.' },
   { icon: Clock, title: 'Short-lived signed URLs', body: 'Photos are uploaded and shown only through signed links that expire in minutes. There are no public image links.' },
-  { icon: Trash2, title: 'One-click evidence purge', body: 'Delete every photo, timestamp token and share link for a property. The receipt keeps counts and a time, never content.' },
+  { icon: Trash2, title: 'One-click evidence purge', body: 'Delete every photo, document, timestamp token, share link, charge and saved calculation for a property. The property name, dates and deposit stay so you can see what was purged; the receipt keeps counts and a time, never content.' },
 ] as const
 
 const DEMO = [
   { icon: HardDrive, title: 'Demo photos stay on this device', body: 'In the Unit 4B demo, photos you add are kept in this browser’s IndexedDB and cleared when you leave the demo.' },
-  { icon: ShieldCheck, title: 'Only the hash leaves', body: 'For an RFC 3161 timestamp, just the SHA-256 digest is sent to the time authority, never the photo.' },
+  { icon: ShieldCheck, title: 'Only the hash leaves', body: 'When a time authority is configured, only the SHA-256 digest is sent to it, never the photo. None is configured today, so nothing is sent.' },
 ] as const
 /** Privacy & evidence security: where photos are kept for accounts (S3) and for the zero-login demo (IndexedDB). */
 export function PrivacyBanner() {

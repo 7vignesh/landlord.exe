@@ -5,8 +5,9 @@
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
 
+/** Kept from ClearDeposit so saved preferences survive the rename. */
 export const THEME_STORAGE_KEY = 'cleardeposit-theme'
-export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = { light: '#FAFAFA', dark: '#0C0C0D' }
+export const THEME_COLORS: Readonly<Record<ResolvedTheme, string>> = { light: '#F5F4EF', dark: '#121211' }
 
 const PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system']
 const DARK_QUERY = '(prefers-color-scheme: dark)'
