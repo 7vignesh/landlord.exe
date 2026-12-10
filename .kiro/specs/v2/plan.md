@@ -14,7 +14,7 @@ Status: APPROVED AND IN PROGRESS (2026-12-09). Progress is tracked in `tasks.md`
 - Timestamp providers: permission for evidence timestamping is not established for DigiCert or Sectigo (`docs/ops/tsa-terms.md`). The provider is operator-configured with no default.
 
 Sections below are the original review draft, kept for the reasoning. Where they differ from `tasks.md`, `tasks.md` wins.
-Basis: the repository at `<repo>` on 2026-12-09 (HEAD `a779153`, 12 modified and 6 untracked files). No handoff summary was supplied, so every statement below comes from the code, logs and specs. Items I could not confirm from the repo are marked UNVERIFIED.
+Basis: the repository on 2026-12-09 (HEAD `a779153`, 12 modified and 6 untracked files). No handoff summary was supplied, so every statement below comes from the code, logs and specs. Items I could not confirm from the repo are marked UNVERIFIED.
 
 Companion drafts: `requirements.md`, `design.md`, `tasks.md` in this folder.
 

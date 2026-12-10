@@ -79,7 +79,7 @@ Staged objects are private, SSE-S3 encrypted, and covered by the same CORS (the 
 `ops/s3/lifecycle-with-staging.json` adds `expire-staging-uploads-after-1-day` for prefix `tmp/` only; committed evidence keys never expire. `check-bucket-posture.mjs` already allows expiry only under `tmp/`.
 
 ```powershell
-$b = "cleardeposit-evidence-<account-id>-us-east-1"
+$b = "<evidence-bucket-name>"   # from `aws amplifygen3 var list --env production --all` (BUCKET_NAME)
 aws s3api get-bucket-lifecycle-configuration --bucket $b > ops/s3/previous-lifecycle-2.json   # backup
 aws s3api put-bucket-lifecycle-configuration --bucket $b --lifecycle-configuration file://ops/s3/lifecycle-with-staging.json
 node scripts/check-bucket-posture.mjs $b us-east-1   # expect: note "applies to tmp/ only", OK
