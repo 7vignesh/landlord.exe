@@ -1,91 +1,195 @@
-# ClearDeposit
+# landlord.exe
 
-Document your rental. Challenge unsupported deductions. Settle with evidence anyone can check.
+**Let's debug your deposit.** Evidence over excuses.
 
-Built for the AWS Amplify Your Ideas Hackathon (#daily-life-enhancement). Live: https://handoverproof.amplify.app (the repository and Amplify app keep the working name `handoverproof`).
+landlord.exe helps tenants keep a verifiable record of a rental's condition, check a landlord's deposit deductions against that record with fixed published rules, and hand the landlord (or a mediator) a report and an evidence bundle that anyone can check without trusting this app.
+
+- **Live app:** https://handoverproof.amplify.app
+- **Zero-login demo:** https://handoverproof.amplify.app/property/demo-unit-4b/baseline (sample data, runs entirely in your browser, nothing is sent to a server)
+- **Verify a bundle:** https://handoverproof.amplify.app/verify
+
+Built for the AWS Amplify *Your Ideas* hackathon (`#daily-life-enhancement`). The repository and the Amplify app keep the working name `handoverproof`; some file names and data formats keep the earlier name `cleardeposit` for compatibility (see [Preserved identifiers](#preserved-identifiers)).
+
+> landlord.exe does arithmetic over evidence. It is **not legal advice**, does not predict outcomes, and deposit rules vary by jurisdiction. Refund figures are estimates, not entitlements.
+
+![landlord.exe landing page](docs/screenshots/landing-desktop-light.png)
 
 ## The problem
 
-When a tenancy ends, landlords often deduct from the deposit for damage that was already there, for an item that had reached the end of its life, or for work with no invoice. Tenants rarely have a dated record, so the dispute becomes one person's word against another's, and the tenant usually gives up.
+When a tenancy ends, deductions are often made for damage that was already there, for items that had reached the end of their useful life, or for work with no invoice. Tenants rarely have a dated, trustworthy record, so the dispute turns into one person's word against another's, and many tenants give up money they could have recovered.
 
-## What ClearDeposit does
+## What is different
 
-Three entry points, no sign-up needed to try the demo:
+- **Fingerprints, not screenshots.** Every photo and document is hashed (SHA-256) on the tenant's device before upload, and the server checks the stored file against that hash.
+- **Honest about time.** A live capture is linked into the rental's tamper-evident hash chain. An RFC 3161 timestamp from an independent authority is used only when one is configured (production currently has none; see [Limitations](#known-limitations)). Imported older photos are always labelled `Retroactive / Self-Reported EXIF`. Demonstration timestamps are always called simulated.
+- **Deductions checked by fixed rules.** Each charge is assessed deterministically: contradicted by the move-in record, past its assumed useful life, waiting for an itemized invoice (kept *pending*, never silently zeroed), or supported, possibly after an age adjustment. The refund is a range, and every step is shown.
+- **Checkable without us.** The export is a ZIP bundle with the original files, a canonical manifest, the calculation input and result, a plain-text report and OpenSSL instructions. The Verify page checks a bundle locally in the browser and answers three separate questions: do the files match their fingerprints, is there independently validated timestamp evidence, and can the calculation be reproduced.
 
-- **Protect (moving in).** Photograph each room. Every file is fingerprinted (SHA-256) on the device. When a time authority is configured, it is also RFC 3161 timestamped; otherwise it joins a labelled hash chain. At move-out, a ghost overlay lines up the same angles.
-- **Dispute (deductions already made).** Start from the landlord's charges, with or without move-in photos. Add the deduction statement, the agreement, receipts and invoices; documents stay private until you include them. Each charge is assessed by fixed, published rules:
-  - contradicted by the move-in record
-  - past its assumed useful life
-  - waiting for an itemized invoice (kept as *pending*, never zeroed)
-  - supported, possibly after an age adjustment
-  The refund is shown as a range with every assumption and calculation step.
-- **Verify (someone sent you a bundle).** A portable ZIP bundle holds the original files, a canonical manifest anchored by an RFC 3161 token, per-file tokens, the calculation input and result, a plain-text report and OpenSSL instructions. The `/verify` page checks it entirely in the browser, with nothing uploaded, on three separate axes:
-  - **Bundle integrity:** verified and anchored, verified but unanchored, failed, or indeterminate.
-  - **Timestamp evidence per item:** independently verified, demonstration, unverifiable, invalid, hash chain only, or self-reported.
-  - **Calculation reproducibility:** the stored figures are recomputed from the stored input under the named rules version.
+## Screenshots
 
-The **zero-login demo** ("Launch Live Move-Out Demo (Unit 4B)") runs on static in-browser data and writes nothing to the server.
+All screenshots use the synthetic "Unit 4B" demonstration data.
 
-### What the evidence does not prove
+| Deductions as a receipt | Move-out ghost overlay |
+|---|---|
+| ![Deductions screen](docs/screenshots/deductions-receipt.png) | ![Ghost overlay comparison](docs/screenshots/move-out-ghost-overlay.png) |
+| **Verify: three separate answers** | **Settlement report** |
+| ![Verify page with the demonstration bundle](docs/screenshots/verify-demonstration-bundle.png) | ![Printable settlement report](docs/screenshots/settlement-report.png) |
 
-- A timestamp shows that an exact file existed by a time. It does not show when or where a photo was taken, who took it, or that it is unedited.
-- Imported photos and documents are always labelled *Retroactive / Self-Reported*: their dates come from file metadata or from the tenant.
-- Revocation is not checked: the verifier works offline.
-- Sharing records say what happened to a link ("opened, visitor not identified"; "acknowledged through the link, identity not verified"). They never claim delivery or identify a person. An acknowledgement is bound to the SHA-256 of the packet that was on screen.
-- The figures are arithmetic over the supplied evidence and stated assumptions. They are not legal advice and do not predict an outcome.
+| Mobile, dark theme | |
+|---|---|
+| ![Landing on a phone, dark theme](docs/screenshots/landing-mobile-dark.png) | ![Move-in photos on a phone, dark theme](docs/screenshots/protect-mobile-dark.png) |
 
-## Check a bundle without ClearDeposit
+## Features
 
+- **Protect (moving in):** room-by-room photos ("Take a new photo"), older photos with their own EXIF dates ("Import older photos"), and supporting documents (agreement, deposit receipt, inspection report, messages, invoices). Documents stay private unless the tenant includes them.
+- **Move-out comparison:** before/after slider, side-by-side view and a ghost overlay with adjustable opacity for re-taking the same angle. Fully keyboard operable.
+- **Dispute (moving out):** start from the landlord's charges, even with no move-in photos. Request itemized invoices with a generated, polite message.
+- **Report and sharing:** a printable A4 settlement report, a read-only landlord link (no account needed) with an optional acknowledgement, and link revocation.
+- **Evidence bundle and Verify:** a portable ZIP that anyone can check in the browser or with OpenSSL. Pre-existing bundles stay verifiable.
+- **Privacy controls:** delete individual evidence, purge a property's evidence, and an operator procedure for account deletion.
+- **Zero-login demo:** the Unit 4B scenario (deposit ₹1,20,000; claimed ₹55,650; estimated refund ₹94,950 to ₹1,08,450) runs entirely in the browser.
+- Responsive from 320px, light and dark themes, WCAG 2.2 AA as the target (automated axe checks show no violations on the main screens).
+
+## How a tenant uses it
+
+```mermaid
+flowchart LR
+  A[Landing] -->|Try the live demo| D[Unit 4B demo<br/>in-browser only]
+  A -->|I'm moving in| P[Protect: photos and documents]
+  A -->|I'm moving out| X[Dispute: landlord's charges]
+  P --> M[Move-out: same angles<br/>ghost overlay]
+  M --> C[Deductions checked<br/>by fixed rules]
+  X --> C
+  C --> R[Report and share link]
+  R --> B[Evidence bundle .zip]
+  B --> V[Verify page or OpenSSL<br/>anyone, no account]
 ```
-openssl ts -verify -data manifest.json -in manifest.tsr -CAfile root.pem   # root.pem from the time authority itself
-openssl ts -reply -in manifest.tsr -text                                    # the time
-sha256sum evidence/* timestamps/* audit/*                                   # compare with manifest.json
-```
-
-Each bundle's `verify.txt` lists the exact commands, including one per timestamped file. The test suite extracts an exported bundle and runs those commands with OpenSSL.
 
 ## Architecture
 
-| Layer | Choice |
-|---|---|
-| Frontend | Vite, React, TypeScript, Tailwind CSS |
-| Backend | AWS Amplify Gen 3: PostgreSQL with row level security, email and password auth |
-| API | One Node server (`server/`) through the Amplify Node.js adapter: presigned S3 URLs, timestamp relay, share links, purge |
-| Storage | Private S3 bucket, SSE-S3, TLS-only, block public access, 5-minute signed URLs; uploads must match the sealed SHA-256 |
-| Assessment | Pure TypeScript, integer cents, versioned rules (`assessment-2.0.0`, pinned by golden hashes); v1 kept frozen |
-| Verification | `src/lib/verify/`: strict STORE-only ZIP reader, canonical JSON, PKI.js for CMS and X.509 with explicit RFC 3161 checks, configured trust anchors only. No DOM, Node, network or clock (a test pins its import graph) |
+```mermaid
+flowchart TB
+  subgraph Browser
+    SPA[React SPA<br/>SHA-256, EXIF, engine, verifier]
+  end
+  subgraph Amplify["AWS Amplify Gen 3 (app: handoverproof)"]
+    CDN[Static hosting / CDN<br/>SPA, sample bundles, demo root cert]
+    API[Node.js API /api/*<br/>Amplify Node adapter]
+    BE[(Amplify backend<br/>Postgres + RLS, email sign-in)]
+  end
+  S3[(S3 evidence bucket<br/>SSE-S3, private)]
+  TSA[[RFC 3161 authority<br/>optional, currently not configured]]
 
-No AWS service beyond Amplify hosting, its database and auth, and one S3 bucket is used.
-
-## Time-stamping authorities
-
-The relay has no built-in authority. It uses the one the operator sets in `TSA_UPSTREAMS` (`[{ "name", "url", "minIntervalMs"? }]`). Public DigiCert and Sectigo endpoints are documented for code signing. Permission for evidence timestamping has not been established (`docs/ops/tsa-terms.md`). Until a provider is configured, captures use the labelled hash chain and bundles are marked unanchored. The sample bundles are signed by a throwaway **demonstration authority** whose key is public. The verifier reports its tokens as demonstration evidence, never as independent evidence.
-
-## Local setup
-
-Prerequisites: Node.js 22.12+, Docker, AWS CLI v2 with `amplifygen3`, OpenSSL (for the reference tests). No AWS credentials are needed locally.
-
-```bash
-npm install
-aws amplifygen3 local run          # Postgres, auth and MinIO in Docker; applies migrations; starts Vite and the API
-npm test                           # unit, integration and UI tests (Vitest)
-npm run test:e2e                   # full-stack Playwright on desktop and phone (needs the local stack)
-npm run typecheck && npx tsc --noEmit -p tsconfig.server.json && npm run lint
-npm run build:adapter && node scripts/verify-adapter-boot.mjs
+  SPA -- HTML, JS, CSS --> CDN
+  SPA -- sign-in, rows under RLS --> BE
+  SPA -- /api: upload reservations, finalize,<br/>download URLs, purge, share --> API
+  API -- service identity --> BE
+  API -- presigned PUT/GET, copy, delete --> S3
+  SPA -- presigned PUT to tmp/, presigned GET --> S3
+  API -. hash only .-> TSA
 ```
 
-Fixtures and samples are generated, deterministic, and committed:
+| Part | What it does | Where |
+|---|---|---|
+| Amplify Gen 3 hosting | Serves the SPA and public files (sample bundles, demonstration root certificate); routes `/api/*` to the Node server | `amplify.jsonc`, `scripts/build-adapter.mjs` |
+| Amplify Gen 3 backend | Postgres with row level security on every table, and email/password sign-in. The SPA queries its own rows as the signed-in user | `migrations/*.sql` |
+| Node API | Upload reservations, server-side promotion of staged uploads after hash and size checks, presigned download URLs, evidence deletion, workspace purge, share links and acknowledgements, the timestamp relay | `server/` |
+| S3 (Amplify integration) | Private evidence storage, SSE-S3. Browsers may only PUT to `tmp/` staging keys; the server promotes verified objects to permanent keys. A lifecycle rule expires only `tmp/` | `server/s3.ts`, `docs/ops/s3-retention.md` |
 
-```bash
-node scripts/gen-tsa-fixtures.mjs      # OpenSSL test PKI and adversarial tokens
-node scripts/openssl-reference.mjs     # records `openssl ts -verify` results the tests compare against
-npx tsx scripts/gen-sample-bundles.ts  # Unit 4B sample bundles (genuine and tampered)
+### Evidence flow
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant A as API
+  participant S as S3
+  participant D as Postgres (RLS)
+  B->>B: SHA-256 of the original bytes (never recompressed)
+  B->>A: reserve upload (workspace, kind, size, sha256)
+  A->>D: check ownership, record reservation
+  A-->>B: presigned PUT to tmp/ (signed length and checksum)
+  B->>S: PUT original file
+  B->>A: finalize (provenance, dates, tags)
+  A->>S: verify size and SHA-256, copy to permanent key, delete staging copy
+  A->>D: evidence row (+ hash-chain row, or validated RFC 3161 token)
 ```
 
-Operations: `docs/ops/s3-retention.md` (bucket inspection and the pending lifecycle and CORS fix), `docs/ops/prod-smoke.md` (production checks), `scripts/check-bucket-posture.mjs` and `scripts/prod-smoke.mjs` (read-only).
+### Verification
 
-Specifications: `.kiro/specs/v2/` (current), `.kiro/specs/mvp/` (original).
+The verifier (`src/lib/verify/`) runs entirely in the browser and makes no network requests. Trust comes only from pinned roots in `src/lib/trustAnchors.ts`:
+- production roots: none yet;
+- one demonstration root, whose private key is intentionally public. Tokens under it are always reported as demonstration evidence.
+
+Bundles are strict ZIPs with a canonical JSON manifest (`cleardeposit.bundle/1`). The OpenSSL steps in each bundle's `verify.txt` are exercised by the test suite. Wording rules for results live in `src/lib/verify/present.ts`.
+
+### Financial calculations
+
+- The assessment engine (`src/lib/audit/v2/`) is pure TypeScript: no clock, randomness, network or I/O.
+- All money is integer minor units (paise). Rounding happens at one documented step.
+- The rules are versioned (`assessment-2.0.0`). An exported bundle carries the rules version, input and result, so the result can be recomputed and compared.
+- The engine is covered by unit tests, including boundary cases.
+- Useful-life and invoice-threshold presets are generic rules of thumb, not any jurisdiction's law, and the report says so.
+
+## Privacy and security model
+
+- Tenants' data is isolated by Postgres row level security on every table. Cross-account access is covered by automated tests.
+- Evidence objects are private (Block Public Access, SSE-S3) and reachable only through short-lived presigned URLs issued to the owner or through a share link.
+- Share links are read-only, revocable and expire. Viewing and acknowledgement are logged without identifying the viewer.
+- The demo never contacts the server.
+- The app has a strict Content Security Policy (no `unsafe-inline` or `unsafe-eval`, no wildcard hosts), an anti-framing guard, and `no-store`, `nosniff` and `DENY` framing headers on every API response.
+- Operational security rules for contributors and coding agents are in [AGENTS.md](AGENTS.md). Report vulnerabilities as described in [SECURITY.md](SECURITY.md).
+
+## Local development
+
+Requirements: Node.js 22+, Docker Desktop (local backend and MinIO for evidence storage), and the AWS CLI v2 with Amplify Gen 3 support for the local backend.
+
+```bash
+npm ci
+aws amplifygen3 local run        # starts the local backend, applies migrations, runs `npm run dev` (Vite + API)
+# open the printed URL (default http://localhost:5173)
+```
+
+The zero-login demo works without Docker or a backend. More detail in [docs/development.md](docs/development.md).
+
+## Testing
+
+```bash
+npx tsc --noEmit -p tsconfig.app.json && npx tsc --noEmit -p tsconfig.server.json
+npm run lint
+npx vitest run                    # unit, UI (jsdom), engine, verifier, OpenSSL interop (if OpenSSL is installed)
+npm run test:e2e                  # Playwright against the local stack, desktop 1280x800 and phone 390x844
+node scripts/smoke.mjs http://localhost:5173
+```
+
+End-to-end tests create throwaway local accounts and remove them afterwards. Tests use synthetic data only.
+
+## Deployment
+
+See [docs/deployment.md](docs/deployment.md). Production deployments use a scoped, short-lived IAM Identity Center role, never root credentials. There is no automatic deployment from GitHub.
+
+## Known limitations
+
+- **No independent timestamps in production yet.** No RFC 3161 authority with suitable terms and a working service has been configured (`docs/ops/tsa-terms.md`). Live captures are hash-chained (order only, no outside time) and exported bundles verify as "Intact, but not anchored".
+- **Certificate revocation is not checked** by the offline verifier. Every result says so.
+- **Rate limiting is per server process.**
+- **The CSP is a `<meta>` tag**, because the hosting manifest cannot set static response headers. So there is no `frame-ancestors` (an anti-frame script is used instead) and no violation reporting.
+- **Unknown URLs** may show the CDN's plain 404 page instead of the app's own.
+- Physical camera testing on Android and iPhone, and validation with real renters, are still to be done.
+
+## Preserved identifiers
+
+Renamed from ClearDeposit to landlord.exe. These keep the old name so existing data, links and bundles keep working:
+- the `cleardeposit-theme` storage key;
+- the bundle schemas `cleardeposit.bundle/1`, `cleardeposit.audit-input/2` and `cleardeposit.verification/1`, and the `cleardeposit-bundle-*.zip` file names;
+- `/trust/cleardeposit-demonstration-root.pem` and its certificate subject;
+- the `HP-` proof-ID prefix;
+- the npm package name;
+- database, API and AWS resource names.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## License
 
-MIT. See `LICENSE`.
+[MIT](LICENSE). Bundled fonts (Plus Jakarta Sans, JetBrains Mono, via Fontsource) are licensed under the SIL Open Font License 1.1.
