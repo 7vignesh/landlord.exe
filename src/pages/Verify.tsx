@@ -250,7 +250,7 @@ function OpenSslHelp() {
       <p className="mt-1 max-w-2xl text-sm text-ink-2">
         You do not have to trust this page. Every bundle has a verify.txt with these steps. Unzip it, get the time authority's root certificate from the authority itself (save it as root.pem), and run:
       </p>
-      <pre className="figure mt-3 overflow-x-auto rounded-lg bg-obsidian p-3 text-[12.5px] leading-relaxed text-snow">{`openssl ts -verify -data manifest.json -in manifest.tsr -CAfile root.pem
+      <pre tabIndex={0} aria-label="OpenSSL commands" className="figure mt-3 overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg bg-obsidian p-3 text-[12.5px] leading-relaxed text-snow">{`openssl ts -verify -data manifest.json -in manifest.tsr -CAfile root.pem
 openssl ts -reply -in manifest.tsr -text      # shows the time
 sha256sum evidence/* timestamps/* audit/*     # compare with manifest.json`}</pre>
       <p className="mt-2 text-xs text-ink-3">

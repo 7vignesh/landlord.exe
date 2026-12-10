@@ -9,7 +9,7 @@ import { stepCompletion, stepsFor } from '@/lib/workspaceSteps'
  *  - phones and tablets: a full-width row of equal tabs (number above a short label), so every stage is visible
  *    and nothing is cut off at 320px;
  *  - desktop (lg): a vertical list in the sidebar with the full labels.
- * Each tab's accessible name is the full stage name, plus "(done)" when its work is complete.
+ * Each tab's accessible name is its visible label (WCAG 2.5.3), plus ", done" for screen readers when its work is complete.
  */
 export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
   const done = stepCompletion(ws)
@@ -24,7 +24,6 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
           <li key={step.to} className="min-w-0">
             <NavLink
               to={step.to}
-              aria-label={`${step.label}${done[step.to] ? ' (done)' : ''}`}
               className={({ isActive }) =>
                 cn(
                   'group flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-xs font-semibold transition-colors duration-150',
@@ -45,8 +44,9 @@ export function WorkspaceStepper({ ws }: { ws: WorkspaceView }) {
                   >
                     {done[step.to] && !isActive ? <Check className="size-3.5" /> : String(i + 1).padStart(2, '0')}
                   </span>
-                  <span className="max-w-full text-[11px] leading-tight break-words min-[360px]:text-xs lg:hidden" aria-hidden>{step.short}</span>
-                  <span className="hidden lg:inline" aria-hidden>{step.label}</span>
+                  <span className="max-w-full text-[11px] leading-tight break-words min-[360px]:text-xs lg:hidden">{step.short}</span>
+                  <span className="hidden lg:inline">{step.label}</span>
+                  {done[step.to] && <span className="sr-only">, done</span>}
                 </>
               )}
             </NavLink>

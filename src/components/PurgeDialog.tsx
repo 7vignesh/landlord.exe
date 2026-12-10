@@ -31,20 +31,28 @@ export function PurgeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
   }
 
   const items = [
-    { label: 'Photo files', value: ws.evidence.length },
+    { label: 'Files', value: ws.evidence.length },
     { label: 'Share events', value: ws.share.events.length },
+    ...(ws.isDemo ? [] : [{ label: 'Deductions', value: ws.claims.length }]),
   ]
+
+  // Must match what the purge really does: the server's purge_workspace (migration 20261211090000) and demoRepo.purge().
+  const deleted = [
+    'Every photo and document file, with its fingerprint',
+    'Timestamp tokens and the hash chain',
+    'Share links and their sharing record',
+    ...(ws.isDemo ? [] : ['Deduction entries and saved calculations']),
+  ]
+  const kept = ws.isDemo
+    ? ['The property name, dates and deposit', 'The rooms', 'Deduction entries (unlinked from the deleted photos)']
+    : ['The property name, dates and deposit', 'The rooms', 'A purge receipt with counts and a time, no content']
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold tracking-[-0.02em]">{receipt ? 'Evidence purged' : 'Purge all property evidence'}</DialogTitle>
-          <DialogDescription className="text-ink-3">
-            {receipt
-              ? 'Everything below was deleted. Claims and lease details stay.'
-              : `Permanently deletes every photo, timestamp token, hash-chain entry and share link for “${ws.name}”. Claims and lease details stay. This cannot be undone.`}
-          </DialogDescription>
+          <DialogDescription className="text-ink-3">{receipt ? 'The evidence for this property was permanently deleted. The property, its dates, deposit and rooms are still here.' : <>Permanently deletes the evidence stored for {'\u201c'}{ws.name}{'\u201d'}. This cannot be undone.</>}</DialogDescription>
         </DialogHeader>
 
         {receipt ? (
@@ -57,7 +65,17 @@ export function PurgeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
           </div>
         ) : (
           <div className="grid gap-4">
-            <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-hairline">
+            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2" data-testid="purge-scope">
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">Deleted</p>
+                <ul className="mt-1 grid list-disc gap-0.5 pl-5 text-ink-2">{deleted.map((d) => <li key={d}>{d}</li>)}</ul>
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">Kept</p>
+                <ul className="mt-1 grid list-disc gap-0.5 pl-5 text-ink-2">{kept.map((d) => <li key={d}>{d}</li>)}</ul>
+              </div>
+            </div>
+            <dl className={cn('grid overflow-hidden rounded-lg border border-hairline', items.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
               {items.map((it, i) => (
                 <div key={it.label} className={cn('px-3 py-2', i > 0 && 'border-l border-hairline')}>
                   <dt className="eyebrow">{it.label}</dt>
@@ -75,8 +93,8 @@ export function PurgeDialog({ open, onOpenChange }: { open: boolean; onOpenChang
                 spellCheck={false}
                 onChange={(e) => setTyped(e.target.value)}
                 className={cn(
-                  'figure h-10 w-full rounded-lg border bg-sheet px-3 text-sm tracking-[0.2em] text-ink outline-none transition-colors duration-150',
-                  armed ? 'border-rose-400 ring-2 ring-rose-100' : 'border-hairline focus-visible:border-ink',
+                  'figure h-11 w-full rounded-lg border bg-sheet px-3 text-sm tracking-[0.2em] text-ink outline-none transition-colors duration-150',
+                  armed ? 'border-rose-400 ring-2 ring-rose-100' : 'border-field focus-visible:border-ink focus-visible:ring-2 focus-visible:ring-ring',
                 )}
               />
             </div>

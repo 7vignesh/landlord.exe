@@ -46,8 +46,8 @@ function PhotoProof({ item, label }: { item?: EvidenceView; label: string }) {
 function Row({ label, value, testId, strong, tone }: { label: string; value: string; testId?: string; strong?: boolean; tone?: string }) {
   return (
     <tr className={cn(strong && 'border-t-2 border-ink')}>
-      <th scope="row" className={cn('py-2 pr-4 text-left', strong ? 'font-semibold text-ink' : 'font-medium text-ink-2')}>{label}</th>
-      <td className={cn('figure py-2 text-right whitespace-nowrap', strong ? 'text-base font-medium' : 'text-sm', tone ?? 'text-ink')} data-testid={testId}>{value}</td>
+      <th scope="row" className={cn('py-2 pr-3 text-left sm:pr-4', strong ? 'font-semibold text-ink' : 'font-medium text-ink-2')}>{label}</th>
+      <td className={cn('figure py-2 text-right sm:whitespace-nowrap', strong ? 'text-base font-medium' : 'text-sm', tone ?? 'text-ink')} data-testid={testId}>{value}</td>
     </tr>
   )
 }

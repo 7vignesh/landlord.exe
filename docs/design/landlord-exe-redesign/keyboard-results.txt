@@ -1,0 +1,159 @@
+Stops without a visible focus indicator: 0
+
+## 390px /
+ 1. a "landlord.exe home" 145x44
+ 2. a "Verify a bundle" 44x44
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x44
+ 7. a "Try the live demo" 358x52
+ 8. a "Document my rental" 358x44
+ 9. a "Review my deductions" 358x44
+10. a "01 I'm moving in Photograph each room before you unpack. Eve" 358x266
+11. a "02 I'm moving out Enter the deductions you were charged. See" 358x266
+12. a "03 Someone sent me a bundle Check an evidence bundle in your" 358x246
+
+## 390px /property/demo-unit-4b/baseline
+ 1. a "landlord.exe home" 145x44
+ 2. a "Verify a bundle" 44x44
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x44
+ 7. button "Exit demo" 102x44
+ 8. a "01 Move-in , done" 84x56
+ 9. a "Move-out , done" 84x56
+10. a "Deductions , done" 84x56
+11. a "04 Report" 84x56
+12. button "Take a new photo" 163x44
+13. button "Import older photos" 181x44
+14. button "Go to documents" 164x44
+15. button "Living Room 1" 142x44
+16. div "HP-C2BE060E69 Scuff above the sofa and two nail holes on the" 358x677
+17. button "Remove photo: Scuff above the sofa and two nail holes on the" 44x44
+18. summary "Technical details" 328x44
+
+## 390px /property/demo-unit-4b/audit
+ 1. a "landlord.exe home" 145x44
+ 2. a "Verify a bundle" 44x44
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x44
+ 7. button "Exit demo" 102x44
+ 8. a "Move-in , done" 84x56
+ 9. a "Move-out , done" 84x56
+10. a "03 Deductions , done" 84x56
+11. a "04 Report" 84x56
+12. button "Request itemization 2" 206x36
+13. button "Add claim" 112x36
+14. summary "How this was worked out" 185x20
+15. button "Request itemization" 163x32
+16. button "Edit" 65x32
+17. button "Delete claim: Repainting living room and bedroom" 82x32
+18. summary "How this was worked out" 185x20
+
+## 390px /verify
+ 1. a "landlord.exe home" 145x44
+ 2. a "Verify a bundle" 44x44
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x44
+ 7. button "Choose a file" 111x36
+ 8. input "Choose an evidence bundle" 1x1
+ 9. button "genuine sample" 90x16
+10. button "tampered sample" 101x16
+11. pre "OpenSSL commands" 324x85
+12. a "/trust/cleardeposit-demonstration-root.pem" 263x15
+
+## 390px /no-such-page
+ 1. a "landlord.exe home" 145x44
+ 2. a "Verify a bundle" 44x44
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x44
+ 7. a "Back to the home page" 202x44
+ 8. a "My Properties" 134x44
+ 9. a "Verify a bundle" 141x44
+
+## 1280px /
+ 1. a "landlord.exe home" 163x44
+ 2. a "Verify a bundle" 80x36
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x36
+ 7. a "Try the live demo" 203x52
+ 8. a "Document my rental" 191x44
+ 9. a "Review my deductions" 206x44
+10. a "01 I'm moving in Photograph each room before you unpack. Eve" 360x266
+11. a "02 I'm moving out Enter the deductions you were charged. See" 360x266
+12. a "03 Someone sent me a bundle Check an evidence bundle in your" 360x266
+
+## 1280px /property/demo-unit-4b/baseline
+ 1. a "landlord.exe home" 163x44
+ 2. a "Verify a bundle" 80x36
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x36
+ 7. button "Exit demo" 102x32
+ 8. a "01 Move-in , done" 240x44
+ 9. a "Move-out , done" 240x44
+10. a "Deductions , done" 240x44
+11. a "04 Report & share" 240x44
+12. button "Take a new photo" 163x36
+13. button "Import older photos" 181x36
+14. button "Go to documents" 164x36
+15. button "Living Room 1" 142x44
+16. div "HP-C2BE060E69 Scuff above the sofa and two nail holes on the" 960x433
+17. button "Remove photo: Scuff above the sofa and two nail holes on the" 28x28
+18. summary "Technical details" 282x24
+
+## 1280px /property/demo-unit-4b/audit
+ 1. a "landlord.exe home" 163x44
+ 2. a "Verify a bundle" 80x36
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x36
+ 7. button "Exit demo" 102x32
+ 8. a "Move-in , done" 240x44
+ 9. a "Move-out , done" 240x44
+10. a "03 Deductions , done" 240x44
+11. a "04 Report & share" 240x44
+12. button "Request itemization 2" 206x36
+13. button "Add claim" 112x36
+14. summary "How this was worked out" 185x20
+15. button "Request itemization" 163x32
+16. button "Edit" 65x32
+17. button "Delete claim: Repainting living room and bedroom" 82x32
+18. summary "How this was worked out" 185x20
+
+## 1280px /verify
+ 1. a "landlord.exe home" 163x44
+ 2. a "Verify a bundle" 80x36
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x36
+ 7. button "Choose a file" 111x36
+ 8. input "Choose an evidence bundle" 1x1
+ 9. button "genuine sample" 90x16
+10. button "tampered sample" 101x16
+11. pre "OpenSSL commands" 798x85
+12. a "/trust/cleardeposit-demonstration-root.pem" 263x15
+
+## 1280px /no-such-page
+ 1. a "landlord.exe home" 163x44
+ 2. a "Verify a bundle" 80x36
+ 3. button "Light theme" 28x28
+ 4. button "System theme" 28x28
+ 5. button "Dark theme" 28x28
+ 6. a "Sign In" 67x36
+ 7. a "Back to the home page" 202x44
+ 8. a "My Properties" 134x44
+ 9. a "Verify a bundle" 141x44

@@ -227,7 +227,7 @@ await run('public-routes', { width: 390, height: 844 }, async (page, shot) => {
   await page.goto(`${base}/share/some-real-looking-token`)
   await page.getByTestId('share-error').waitFor()
   await page.goto(`${base}/nope`)
-  await page.getByRole('heading', { name: 'Page not found' }).waitFor()
+  await page.getByRole('heading', { name: /This page disappeared/ }).waitFor()
 })
 
 // Dark theme from the OS preference (no saved choice): every screen renders dark, with no overflow.

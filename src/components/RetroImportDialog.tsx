@@ -135,7 +135,7 @@ export function RetroImportDialog({ open, onOpenChange, defaultRoomId }: { open:
         ) : (
           <div className="grid gap-4">
             <div>
-              <input ref={input} id="retro-files" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={(e) => void onFiles(e.target.files)} />
+              <input ref={input} id="retro-files" aria-label="Choose older photos to import" tabIndex={-1} type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic" className="sr-only" onChange={(e) => void onFiles(e.target.files)} />
               <Button type="button" variant="outline" onClick={() => input.current?.click()} disabled={reading}>
                 {reading ? <Loader2 className="animate-spin" aria-hidden /> : <ImagePlus aria-hidden />} Choose photos
               </Button>

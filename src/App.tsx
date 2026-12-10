@@ -38,10 +38,15 @@ function NotFound() {
   return (
     <div className="min-h-dvh bg-paper">
       <SiteHeader />
-      <main className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="text-2xl font-semibold text-ink">Page not found</h1>
-        <p className="mt-2 text-sm text-ink-3">That address does not exist.</p>
-        <Link to="/" className={buttonVariants({ className: 'mt-4' })}>Back to the home page</Link>
+      <main className="mx-auto max-w-xl px-4 py-16 sm:py-24">
+        <p className="figure text-xs text-ink-3">Error 404 {'\u00b7'} page not found</p>
+        <h1 className="mt-2 text-3xl font-bold tracking-[-0.035em] text-balance text-ink sm:text-4xl">This page disappeared. Hopefully your deposit didn&apos;t.</h1>
+        <p className="mt-3 text-ink-2">The address may be mistyped, or the page has moved. Your rentals and evidence are not affected.</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link to="/" className={buttonVariants({ size: 'lg' })}>Back to the home page</Link>
+          <Link to="/properties" className={buttonVariants({ variant: 'outline', size: 'lg' })}>My Properties</Link>
+          <Link to="/verify" className={buttonVariants({ variant: 'ghost', size: 'lg' })}>Verify a bundle</Link>
+        </div>
       </main>
     </div>
   )
