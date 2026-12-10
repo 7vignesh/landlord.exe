@@ -95,3 +95,26 @@ Production timestamping stays disabled: `TSA_UPSTREAMS` unset, `PRODUCTION_ANCHO
 Throttling when a provider is enabled: `minIntervalMs` is per process. With more than one compute instance the combined rate can exceed one per second per IP. Before enabling FreeTSA, either pin the deployment to one instance or accept that excess requests are skipped (the capture then falls back to the hash chain; nothing is weakened). A shared limiter was not built (scope).
 
 Next step for a person: contact FreeTSA (the site's contact details) about the HTTP 500, or choose a paid RFC 3161 provider with written terms; then follow "Ready to enable" above.
+
+
+---
+
+# Update 2026-12-11: release decision (landlord.exe public release)
+
+**Decision: independent timestamping stays disabled.** `TSA_UPSTREAMS` is unset, `PRODUCTION_ANCHORS` is empty, `/api/health` reports `timestamping: false`, and the product keeps its honest unanchored wording: live captures are labelled "SHA-256 + hash chain", exported bundles "Intact, but not anchored", and demonstration tokens are always called simulated.
+
+What was checked:
+
+| Requirement | Finding |
+|---|---|
+| A provider that explicitly permits automated evidence timestamping | FreeTSA's published usage policy permits it (see the 2026-12-10 update). DigiCert, Sectigo and GlobalSign document their free endpoints for code signing; the pages read do not grant general evidence use. Paid general-purpose and eIDAS-qualified services exist, but each needs an account and a billing commitment, which is not authorized |
+| Availability and reliability | FreeTSA is best effort with no SLA. One request on 2026-12-11 with a random synthetic hash (no production evidence) again returned `HTTP 500`, as on 2026-12-10. No genuine token has ever been obtained |
+| Trust anchor, PKI.js and OpenSSL interoperability | Unproven without a genuine token. A root is pinned only after a real token verifies with both this verifier and `openssl ts -verify` |
+| Privacy | Only a 32-byte SHA-256 would leave the server. The provider records requester IP addresses for abuse handling (that is the server's address, not the tenant's) |
+| Rate limits and abuse | The relay's per-user (40/min) and per-address (120/min) limits and the per-provider `minIntervalMs` throttle are in place. FreeTSA asks for at most 1 request/s per IP |
+| Revocation and lifecycle | The verifier is offline and does not check revocation (stated in every result). Certificate changes would have to be watched manually |
+| Failure handling | Already implemented: when the authority fails, the capture is saved to the labelled hash chain, never shown as timestamped |
+
+Reconsider when one of these holds:
+- FreeTSA (or another provider whose terms permit evidence use) returns genuine tokens that pass both verifiers;
+- or the maintainer approves a paid provider. In either case record the root's fingerprints here, add it to `PRODUCTION_ANCHORS` with tests over a real token in `tests/fixtures/tsr/real/`, and set `TSA_UPSTREAMS`, which is a configuration change that needs approval.
